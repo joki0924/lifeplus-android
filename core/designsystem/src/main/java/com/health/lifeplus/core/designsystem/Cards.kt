@@ -47,7 +47,7 @@ fun LpMetricCard(
     val colors = LifePlus.colors
     LpSurface(modifier, if (size == LpSize.Compact) LpShapes.tile else LpShapes.card,
         fill = if (variant == LpMetricCardVariant.Selectable && selected) colors.palette.tint else colors.palette.raised,
-        elevated = true) {
+        elevated = true, sheen = if (hidden) null else colors.metric(family).ink) {
         Column(Modifier.fillMaxWidth().heightIn(min = listOf(88, 112, 144)[size.ordinal].dp)
             .padding(listOf(12, 16, 20)[size.ordinal].dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {

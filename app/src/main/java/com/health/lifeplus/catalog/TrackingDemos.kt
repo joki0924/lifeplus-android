@@ -51,7 +51,7 @@ internal fun CardDemo() {
 }
 
 @Composable
-internal fun HeroDemo() {
+internal fun HeroDemo(showNoGoals: Boolean = true) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var met by rememberSaveable { mutableIntStateOf(3) }
     var commit by rememberSaveable { mutableIntStateOf(0) }
@@ -63,8 +63,10 @@ internal fun HeroDemo() {
         met = if (met >= 4) 3 else 4
         commit++
     }, variant = LpButtonVariant.Outlined)
-    LpDailyHero("Monday, November 30", "Good morning", 0, 0, 0, emptyList(), false, {},
-        size = LpSize.Compact, onSetup = LpAction("Set up goals", {}))
+    if (showNoGoals) {
+        LpDailyHero("Monday, November 30", "Good morning", 0, 0, 0, emptyList(), false, {},
+            size = LpSize.Compact, onSetup = LpAction("Set up goals", {}))
+    }
 }
 
 @Composable

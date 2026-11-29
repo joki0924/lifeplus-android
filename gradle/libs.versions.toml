@@ -8,11 +8,13 @@ adaptive = "1.1.0"
 junit = "4.13.2"
 test = "1.2.1"
 desugar = "2.1.4"
+haze = "1.1.1"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
 compose-animation = { module = "androidx.compose.animation:animation" }
+haze = { module = "dev.chrisbanes.haze:haze-android", version.ref = "haze" }
 compose-material = { module = "androidx.compose.material3:material3" }
 compose-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 compose-tooling = { module = "androidx.compose.ui:ui-tooling" }

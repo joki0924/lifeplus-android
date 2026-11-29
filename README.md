@@ -20,7 +20,7 @@ Open this directory in Android Studio, set the Gradle JDK to 17 or 21, install A
 
 On Windows, replace `./gradlew` with `gradlew.bat`. The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`. The catalog Android SDK settings are provisional and apply to this harness. The product specifications leave the shipping API baseline open.
 
-Open `CatalogActivity.kt` in Android Studio's Compose Preview for compact, expanded, RTL, large-text, high-contrast and reduced-motion previews. The running catalog includes controls to change preset, appearance, accent, contrast, text size and motion. Its **Previews** tab shows light and dark samples for each palette.
+Open `CatalogActivity.kt` in Android Studio's Compose Preview for compact, expanded, RTL, large-text, high-contrast and reduced-motion previews. The running catalog includes controls to change preset, appearance, accent, contrast, text size and motion. The catalog opens on **Today preview**, with appearance controls immediately below it. Its **Previews** tab shows light and dark samples for each palette.
 
 ## Use the library
 
@@ -57,6 +57,7 @@ The screen owns record and draft values, stable IDs, localization, validation, n
 
 ## Implementation coverage and limits
 
+- The Today hero uses Haze 1.1.1 to frost a bounded decorative layer. A brighter two-tone backdrop, lit rim and progress halo provide depth, with opaque backing for the greeting and progress value. Older or software renderers retain the tinted artwork and rim. Utility cards and controls use opaque fills with a small reflected highlight. High contrast and private decoration previews use flat surfaces. Reduced motion keeps the static material treatment and stops the moving highlight.
 - The theme implements the ten specified light/dark palettes, curated accent pairs, high contrast, app text scaling, native system appearance, semantic and metric roles, and motion, geometry and elevation tokens.
 - Charts consume the owning screen's normalized coordinates, ticks, coverage labels and comparison scale. They include bar, point, line, interval and sparkline renderers, pattern and marker differentiation, observation details and an accessible data table. Supply the full comparable series order through `LpDataset.seriesOrder` to preserve marks when filtering. Rating, proportion and hourly rendering use the shared plot primitives. Domain calculations, bucketing and large-dataset paging belong to the feature.
 - The reusable picker uses Material's locale and calendar behavior. Explicit report week start, DST validation, all-day attribution and product locale translations remain integration work.
@@ -71,5 +72,5 @@ The screen owns record and draft values, stable IDs, localization, validation, n
 | Catalog debug APK | Built and APK signature verified |
 | JVM unit tests | 6 passed. Coverage includes 120 palette, accent and contrast combinations, progress states, simulated hinge geometry, chart coordinate conversion and widget size fallback |
 | Android Lint | Both modules passed with zero errors and warnings |
-| Compose instrumentation | Test APK built. The API 35 software emulator stayed offline during boot. The four UI tests still need a device run |
+| Compose instrumentation | Test APK built. The API 35 software emulator did not reach an interactive Android session. UI tests still need a device run |
 | Device acceptance | Physical foldable posture, keyboard and assistive-technology checks, and full visual sign-off remain open |

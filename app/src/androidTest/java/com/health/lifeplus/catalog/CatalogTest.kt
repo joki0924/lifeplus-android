@@ -1,11 +1,16 @@
 package com.health.lifeplus.catalog
 
+import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -13,6 +18,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.health.lifeplus.core.designsystem.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -54,6 +62,36 @@ class DesignSystemSemanticsTest {
         compose.onNodeWithText("Save the current record").assertIsNotEnabled()
         compose.onNodeWithText("Submit").assertIsNotEnabled()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Submitting record"))
+    }
+
+    @Test
+    fun glassUsesColoredArtworkAndKeepsPrivateAndHighContrastPreviewsSolid() {
+        assumeTrue(Build.VERSION.SDK_INT >= 26)
+        compose.setContent {
+            Column {
+                LifePlusTheme(AppearancePreferences(mode = LpMode.Dark, reduceMotion = true)) {
+                    Column {
+                        LpDecoration(LpDecor.HeroGlass, Modifier.testTag("frost").size(128.dp, 80.dp)) { }
+                        LpDecoration(LpDecor.HeroGlass, Modifier.testTag("private").size(128.dp, 80.dp),
+                            privatePreview = true) { }
+                    }
+                }
+                LifePlusTheme(AppearancePreferences(mode = LpMode.Dark, contrast = LpContrast.High)) {
+                    LpDecoration(LpDecor.HeroGlass, Modifier.testTag("contrast").size(128.dp, 80.dp)) { }
+                }
+            }
+        }
+        fun pixel(tag: String): Color {
+            val raster = compose.onNodeWithTag(tag).captureToImage().toPixelMap()
+            return raster[raster.width / 8, raster.height / 8]
+        }
+        val raised = resolveLifePlusColors(AppearancePreferences(mode = LpMode.Dark), true).palette.raised
+        val highRaised = resolveLifePlusColors(
+            AppearancePreferences(mode = LpMode.Dark, contrast = LpContrast.High), true,
+        ).palette.raised
+        assertNotEquals(raised, pixel("frost"))
+        assertEquals(raised, pixel("private"))
+        assertEquals(highRaised, pixel("contrast"))
     }
 
     @Test

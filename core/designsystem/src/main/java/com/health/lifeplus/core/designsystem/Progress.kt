@@ -188,8 +188,17 @@ fun LpProgressRing(
                 val sweep = fullSweep * animated
                 if (progress.fraction() != null && sweep > 0f) {
                     val stroke = Stroke(width, cap = StrokeCap.Round)
-                    if (hero && !c.high) rotate(start) { drawArc(brush, 0f, sweep, false, origin, arcSize, style = stroke) }
-                    else drawArc(ink, start, sweep, false, origin, arcSize, style = stroke)
+                    if (hero && !c.high) {
+                        val glowWidth = width + 8.dp.toPx()
+                        val glowInset = glowWidth / 2
+                        val glowOrigin = Offset(glowInset, glowInset)
+                        val glowSize = sizeForTrack(this.size, glowInset)
+                        rotate(start) {
+                            drawArc(brush, 0f, sweep, false, glowOrigin, glowSize, alpha = .17f,
+                                style = Stroke(glowWidth, cap = StrokeCap.Round))
+                            drawArc(brush, 0f, sweep, false, origin, arcSize, style = stroke)
+                        }
+                    } else drawArc(ink, start, sweep, false, origin, arcSize, style = stroke)
                 }
             }
         }, contentAlignment = Alignment.Center) {
@@ -226,6 +235,10 @@ fun LpDecoration(
     highlightProgress: (() -> Float)? = null, content: @Composable BoxScope.() -> Unit,
 ) {
     val c = LifePlus.colors
+    if (decor == LpDecor.HeroGlass && !privatePreview && !c.high) {
+        LpFrostedHero(modifier, highlightProgress, content)
+        return
+    }
     val p = c.palette
     Box(modifier.drawWithCache {
         val rtl = layoutDirection == LayoutDirection.Rtl
@@ -234,45 +247,21 @@ fun LpDecoration(
         val base = if (decor == LpDecor.CanvasGlow) p.canvas else p.raised
         val brush = when (decor) {
             LpDecor.CanvasGlow -> Brush.radialGradient(
-                0f to p.arcStart.copy(alpha = if (c.dark) .14f else .18f),
-                .55f to p.arcMid.copy(alpha = if (c.dark) .05f else .07f),
+                0f to p.arcStart.copy(alpha = if (c.dark) .26f else .31f),
+                .55f to p.arcMid.copy(alpha = if (c.dark) .12f else .15f),
                 1f to Color.Transparent, center = Offset(size.width * if (rtl) .78f else .22f, 320.dp.toPx() * .06f),
                 radius = 300.dp.toPx(),
             )
-            LpDecor.HeroGlass -> Brush.linearGradient(
-                0f to p.arcStart.copy(alpha = if (c.dark) .20f else .18f),
-                .55f to p.arcMid.copy(alpha = if (c.dark) .12f else .08f),
-                1f to p.arcEnd.copy(alpha = if (c.dark) .14f else .10f), start = start, end = end,
-            )
+            LpDecor.HeroGlass -> null
             LpDecor.Moonlit -> Brush.linearGradient(listOf(c.moonlitStart, c.moonlitEnd), start, end)
         }
-        val highlight = Brush.linearGradient(
-            listOf(if (c.dark) p.arcStart.copy(alpha = .24f) else Color.White.copy(alpha = .45f), Color.Transparent),
-            start, Offset(end.x, 0f),
-        )
         onDrawBehind {
             drawRect(if (privatePreview || c.high) p.raised else base)
             if (!privatePreview && !c.high) when (decor) {
-                LpDecor.CanvasGlow -> drawRect(brush, size = Size(size.width, minOf(size.height, 320.dp.toPx())))
-                LpDecor.HeroGlass -> {
-                    drawRect(brush)
-                    drawRect(highlight, size = Size(size.width, 1.dp.toPx()))
-                    val progress = highlightProgress?.invoke()
-                    if (progress != null && progress > 0f && progress < 1f) {
-                        val stripe = 24.dp.toPx()
-                        val x = (size.width + stripe) * (if (rtl) 1f - progress else progress) - stripe
-                        val ink = if (c.dark) p.arcStart else Color.White
-                        val alpha = .16f * (1f - kotlin.math.abs(progress * 2f - 1f))
-                        clipRect {
-                            drawRect(Brush.horizontalGradient(
-                                listOf(Color.Transparent, ink.copy(alpha = alpha), Color.Transparent),
-                                startX = x, endX = x + stripe,
-                            ), topLeft = Offset(x, 0f), size = Size(stripe, size.height))
-                        }
-                    }
-                }
+                LpDecor.CanvasGlow -> drawRect(checkNotNull(brush), size = Size(size.width, minOf(size.height, 320.dp.toPx())))
+                LpDecor.HeroGlass -> Unit
                 LpDecor.Moonlit -> {
-                    drawRect(brush)
+                    drawRect(checkNotNull(brush))
                     drawRect(c.moonlitOutline, style = Stroke(2.dp.toPx()))
                 }
             }

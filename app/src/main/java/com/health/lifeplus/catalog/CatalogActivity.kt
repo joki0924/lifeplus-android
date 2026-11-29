@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
@@ -60,70 +61,85 @@ internal fun LifePlusCatalog(hinge: FoldingFeature?, modifier: Modifier = Modifi
     }
     val stateHolder = rememberSaveableStateHolder()
     LifePlusTheme(appearance, modifier) {
-        LpAdaptivePanes(hinge, Modifier.fillMaxSize().safeDrawingPadding().imePadding(), details = {
-            if (active != "foundation") {
-                LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    item { CatalogTitle("Appearance") }
-                    item {
-                        AppearanceControls(appearance, changeAppearance)
-                    }
-                }
-            } else {
-                LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    item {
-                        CatalogTitle("Theme samples")
-                        ThemeDemo(appearance, changeAppearance)
-                    }
+        LpDecoration(LpDecor.CanvasGlow, Modifier.fillMaxSize()) {
+            CatalogContent(appearance, changeAppearance, active, { active = it }, stateHolder, hinge)
+        }
+    }
+}
+
+@Composable
+private fun CatalogContent(
+    appearance: AppearancePreferences,
+    changeAppearance: (AppearancePreferences) -> Unit,
+    active: String,
+    onSectionChange: (String) -> Unit,
+    stateHolder: SaveableStateHolder,
+    hinge: FoldingFeature?,
+) {
+    LpAdaptivePanes(hinge, Modifier.fillMaxSize().safeDrawingPadding().imePadding(), details = {
+        if (active != "foundation") {
+            LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                item { CatalogTitle("Appearance") }
+                item {
+                    AppearanceControls(appearance, changeAppearance)
                 }
             }
-        }) {
-            Column(Modifier.fillMaxSize()) {
-                LpAppBar("LifePlus UI Kit")
-                LpTabs(sections, active, { active = it }, Modifier.fillMaxWidth())
-                HorizontalDivider(color = LifePlus.colors.palette.outlineSoft)
-                stateHolder.SaveableStateProvider(active) {
-                    LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("catalog-components"), state = rememberLazyListState(),
-                        contentPadding = PaddingValues(vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                        when (active) {
-                            "foundation" -> {
-                                item { CatalogGroup("Appearance") { AppearanceControls(appearance, changeAppearance) } }
-                                item { CatalogGroup("Buttons and icon buttons") { ButtonDemo() } }
-                                item { CatalogGroup("Navigation, tabs and app bars") { NavigationDemo() } }
-                                item { CatalogGroup("Type, surfaces and illustration") { TypeDemo() } }
-                            }
-                            "tracking" -> {
-                                item { CatalogGroup("Dashboard cards and tiles") { CardDemo() } }
-                                item { CatalogGroup("Daily progress hero") { HeroDemo() } }
-                                item { CatalogGroup("Quick counter and event log") { QuickDemo() } }
-                                item { CatalogGroup("Linear progress and coverage") { ProgressDemo() } }
-                                item { CatalogGroup("Progress rings and goal context") { RingDemo() } }
-                            }
-                            "forms" -> {
-                                item { CatalogGroup("Quantity selector and replacement") { QuantityDemo() } }
-                                item { CatalogGroup("Date strip, date range and time zone") { DateDemo() } }
-                                item { CatalogGroup("Text, numeric fields and form shell") { FieldDemo() } }
-                                item { CatalogGroup("Menus, choices and switches") { ChoiceDemo() } }
-                                item { CatalogGroup("Meal, session and typed-record composers") { ComposerDemo() } }
-                            }
-                            "data" -> {
-                                item { CatalogGroup("Charts and accessible data table") { ChartDemo() } }
-                                item { CatalogGroup("Timeline, date headings and event rows") { TimelineDemo() } }
-                            }
-                            "feedback" -> {
-                                item { CatalogGroup("Bottom sheets and full-height editors") { SheetDemo() } }
-                                item { CatalogGroup("Dialogs and confirmations") { DialogDemo() } }
-                                item { CatalogGroup("Badges and notification previews") { StatusDemo() } }
-                                item { CatalogGroup("Snackbars, banners and inline feedback") { FeedbackDemo() } }
-                                item { CatalogGroup("Empty, loading and restricted content") { ContentDemo() } }
-                            }
-                            else -> {
-                                item { CatalogGroup("Reminder and streak cards") { ReminderDemo() } }
-                                item { CatalogGroup("Widget and reorder previews") { WidgetDemo() } }
-                                item { CatalogGroup("Theme previews in light and dark") { ThemeDemo(appearance, changeAppearance) } }
-                            }
+        } else {
+            LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                item {
+                    CatalogTitle("Theme samples")
+                    ThemeDemo(appearance, changeAppearance)
+                }
+            }
+        }
+    }) {
+        Column(Modifier.fillMaxSize()) {
+            LpAppBar("LifePlus UI Kit")
+            LpTabs(sections, active, onSectionChange, Modifier.fillMaxWidth())
+            HorizontalDivider(color = LifePlus.colors.palette.outlineSoft)
+            stateHolder.SaveableStateProvider(active) {
+                LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("catalog-components"), state = rememberLazyListState(),
+                    contentPadding = PaddingValues(vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                    when (active) {
+                        "foundation" -> {
+                            item { CatalogGroup("Today preview") { HeroDemo(showNoGoals = false) } }
+                            item { CatalogGroup("Appearance") { AppearanceControls(appearance, changeAppearance) } }
+                            item { CatalogGroup("Buttons and icon buttons") { ButtonDemo() } }
+                            item { CatalogGroup("Navigation, tabs and app bars") { NavigationDemo() } }
+                            item { CatalogGroup("Type, surfaces and illustration") { TypeDemo() } }
+                        }
+                        "tracking" -> {
+                            item { CatalogGroup("Dashboard cards and tiles") { CardDemo() } }
+                            item { CatalogGroup("Daily progress hero") { HeroDemo() } }
+                            item { CatalogGroup("Quick counter and event log") { QuickDemo() } }
+                            item { CatalogGroup("Linear progress and coverage") { ProgressDemo() } }
+                            item { CatalogGroup("Progress rings and goal context") { RingDemo() } }
+                        }
+                        "forms" -> {
+                            item { CatalogGroup("Quantity selector and replacement") { QuantityDemo() } }
+                            item { CatalogGroup("Date strip, date range and time zone") { DateDemo() } }
+                            item { CatalogGroup("Text, numeric fields and form shell") { FieldDemo() } }
+                            item { CatalogGroup("Menus, choices and switches") { ChoiceDemo() } }
+                            item { CatalogGroup("Meal, session and typed-record composers") { ComposerDemo() } }
+                        }
+                        "data" -> {
+                            item { CatalogGroup("Charts and accessible data table") { ChartDemo() } }
+                            item { CatalogGroup("Timeline, date headings and event rows") { TimelineDemo() } }
+                        }
+                        "feedback" -> {
+                            item { CatalogGroup("Bottom sheets and full-height editors") { SheetDemo() } }
+                            item { CatalogGroup("Dialogs and confirmations") { DialogDemo() } }
+                            item { CatalogGroup("Badges and notification previews") { StatusDemo() } }
+                            item { CatalogGroup("Snackbars, banners and inline feedback") { FeedbackDemo() } }
+                            item { CatalogGroup("Empty, loading and restricted content") { ContentDemo() } }
+                        }
+                        else -> {
+                            item { CatalogGroup("Reminder and streak cards") { ReminderDemo() } }
+                            item { CatalogGroup("Widget and reorder previews") { WidgetDemo() } }
+                            item { CatalogGroup("Theme previews in light and dark") { ThemeDemo(appearance, changeAppearance) } }
                         }
                     }
                 }

@@ -130,6 +130,7 @@ internal fun LpSurface(
     border: BorderStroke? = null,
     elevated: Boolean = false,
     overlay: Boolean = false,
+    sheen: Color? = null,
     content: @Composable () -> Unit,
 ) {
     val elevation = LifePlus.elevation
@@ -142,6 +143,7 @@ internal fun LpSurface(
             ambientColor = elevation.ambient(overlay), spotColor = elevation.spot(overlay)) else Modifier)
         .clip(shape)
         .background(fill)
+        .then(if (sheen != null) Modifier.lpSurfaceSheen(colors, sheen, strength = .65f) else Modifier)
         .then(if (boundary != null) Modifier.border(boundary, shape) else Modifier)
     CompositionLocalProvider(LocalLpSurface provides fill, LocalContentColor provides colors.text) {
         Box(decorated) { content() }
@@ -247,7 +249,11 @@ fun LpButton(
     ) {
         Row(
             Modifier.matchParentSize().graphicsLayer { scaleX = scale; scaleY = scale }
-                .clip(LpShapes.control).background(fill).drawBehind { drawRect(c.text.copy(alpha = layer)) }
+                .clip(LpShapes.control).background(fill)
+                .then(if (active && variant != LpButtonVariant.Text && variant != LpButtonVariant.Destructive)
+                    Modifier.lpSurfaceSheen(c, c.palette.arcStart, strength = if (variant == LpButtonVariant.Filled) .38f else .72f)
+                else Modifier)
+                .drawBehind { drawRect(c.text.copy(alpha = layer)) }
                 .then(if (variant == LpButtonVariant.Outlined || c.high && variant == LpButtonVariant.Tonal)
                     Modifier.border(c.borderWidth, if (enabled || c.high) c.outline else c.palette.outlineSoft, LpShapes.control)
                 else Modifier),
@@ -310,7 +316,10 @@ fun LpIconButton(
     ) {
         Box(
             Modifier.size(listOf(32, 40, 48)[size.ordinal].dp).clip(LpShapes.pill)
-                .background(fill).drawBehind { drawRect(c.text.copy(alpha = pressAlpha)) }
+                .background(fill)
+                .then(if (active && (variant != LpIconVariant.Plain || selected == true))
+                    Modifier.lpSurfaceSheen(c, c.palette.arcStart, strength = .62f) else Modifier)
+                .drawBehind { drawRect(c.text.copy(alpha = pressAlpha)) }
                 .then(if (variant == LpIconVariant.Outlined || c.high && selected == true)
                     Modifier.border(c.borderWidth, c.outline, LpShapes.pill) else Modifier),
             contentAlignment = Alignment.Center,

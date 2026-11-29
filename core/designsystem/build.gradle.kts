@@ -21,6 +21,11 @@ dependencies {
     api(libs.compose.foundation)
     api(libs.compose.material)
     implementation(libs.compose.animation)
+    implementation(libs.haze) {
+        // Haze declares both adapters. This module supplies Compose through AndroidX.
+        exclude(group = "org.jetbrains.compose.ui")
+        exclude(group = "org.jetbrains.compose.foundation")
+    }
     api(libs.window)
     implementation(libs.adaptive)
     coreLibraryDesugaring(libs.desugar)
