@@ -1,6 +1,8 @@
 package com.health.lifeplus.core.designsystem
 
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -240,7 +242,16 @@ class LpMotion(val reduced: Boolean) {
     val highlight = 300
     val milestone = 480
     val pending = 900
-    fun <T> transition(duration: Int) = if (reduced) snap<T>() else tween(duration, easing = standard)
+    val chart = 440
+    val count = 420
+    val stagger = 34
+    val breathe = 2800
+
+    fun <T> transition(duration: Int, delay: Int = 0) =
+        if (reduced) snap<T>() else tween(duration, delayMillis = delay, easing = standard)
+
+    fun <T> settle(stiffness: Float = Spring.StiffnessLow) =
+        if (reduced) snap<T>() else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = stiffness)
 }
 
 private val LocalColors = staticCompositionLocalOf { resolveLifePlusColors(AppearancePreferences(), false) }

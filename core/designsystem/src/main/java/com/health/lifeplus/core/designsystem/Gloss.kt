@@ -1,5 +1,7 @@
 package com.health.lifeplus.core.designsystem
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -28,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
 val LocalLpGloss = staticCompositionLocalOf { false }
@@ -162,11 +165,16 @@ fun LpGlassSwitch(
     val click = if (onCheckedChange != null) {
         Modifier.toggleable(checked, interactions, ripple(bounded = false), enabled, Role.Switch, onCheckedChange)
     } else Modifier
+    val motion = LifePlus.motion
+    val thumb = animateDpAsState(if (checked) 10.dp else (-10).dp, motion.settle(), label = "Switch thumb")
     Box(modifier.size(52.dp, 48.dp).then(click), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(48.dp, 26.dp)
-            .lpGloss(CircleShape, if (checked) LpGlassFinish.Amber else LpGlassFinish.Smoke,
-                glow = if (checked) .66f else 0f, enabled = enabled, pressed = pressed))
-        Box(Modifier.offset(x = if (checked) 10.dp else (-10).dp).size(20.dp)
+        Crossfade(checked, Modifier.size(48.dp, 26.dp),
+            animationSpec = motion.transition(motion.selection), label = "Switch glass") { on ->
+            Box(Modifier.size(48.dp, 26.dp)
+                .lpGloss(CircleShape, if (on) LpGlassFinish.Amber else LpGlassFinish.Smoke,
+                    glow = if (on) .66f else 0f, enabled = enabled, pressed = pressed))
+        }
+        Box(Modifier.offset { IntOffset(thumb.value.roundToPx(), 0) }.size(20.dp)
             .lpGloss(CircleShape, LpGlassFinish.Pearl, enabled = enabled, pressed = pressed))
     }
 }

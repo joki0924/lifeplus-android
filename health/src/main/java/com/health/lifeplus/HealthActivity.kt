@@ -1,6 +1,9 @@
 package com.health.lifeplus
 
 import android.os.Bundle
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -103,6 +106,7 @@ internal fun HealthApp(
 
     val counters = remember(revision) { dashboardOrder.map(store::counter) }
     val tracked = remember(revision, counters) { counters.filter { store.tracked(it.habit) } }
+    val systemReduced = systemMotionDisabled()
     val appearance = remember(revision) {
         AppearancePreferences(
             presetId = LpPreset.valueOf(prefs.getString("preset", LpPreset.Sunset.name)!!),
@@ -191,7 +195,10 @@ internal fun HealthApp(
     fun navigate(next: Page) {
         if (next == page) return
         if (next == Page.Edit || next == Page.Sleep) detailReturn = route
-        if (next == Page.Widgets && page !in listOf(Page.Items, Page.Reminders)) settingsReturn = route
+        if (next == Page.Widgets && page !in listOf(Page.Items, Page.Reminders)) {
+            settingsReturn = if (page == Page.Sleep) detailReturn.takeUnless { it == Page.Widgets.name } ?: Page.Today.name
+                else route
+        }
         route = next.name
     }
 
@@ -238,19 +245,29 @@ internal fun HealthApp(
 
     BackHandler(page != Page.Today && page != Page.Edit, onBack = ::back)
 
-    LifePlusTheme(appearance, glossyControls = true) {
+    LifePlusTheme(appearance.copy(reduceMotion = appearance.reduceMotion || systemReduced), glossyControls = true) {
         val dark = LifePlus.colors.dark
         SideEffect { updateSystemBars(dark) }
         val haze = remember { HazeState() }
         val accent = if (page == Page.Edit) {
             editingAccent ?: counterColors[counters.first { it.habit.name == editHabit }.color]
         } else Gold
-        val atmosphere = if (atmosphereEnabled()) Atmosphere(page, accent, haze) else null
-        val showNav = page in listOf(Page.Today, Page.Statistics, Page.Insights, Page.Sleep)
+        val motion = LifePlus.motion
+        val animatedAccent by animateColorAsState(accent, motion.transition(motion.highlight), label = "Backdrop accent")
+        val atmospheric = atmosphereEnabled()
+        val atmosphere = if (atmospheric) Atmosphere(page, animatedAccent, haze) else null
+        val showNav = page in listOf(Page.Today, Page.Statistics, Page.Insights, Page.Sleep, Page.Widgets)
+        val layoutSign = layoutMotionSign()
         val active = if (page == Page.Sleep) Page.Today else page
         CompositionLocalProvider(LocalAtmosphere provides atmosphere) {
             Box(Modifier.fillMaxSize()) {
-                SunsetBackground(Modifier.matchParentSize().then(if (atmosphere != null) Modifier.haze(haze) else Modifier))
+                Crossfade(page, Modifier.matchParentSize().then(if (atmospheric) Modifier.haze(haze) else Modifier),
+                    animationSpec = motion.transition(motion.routeEnter), label = "Page atmosphere") { shown ->
+                    val surface = if (atmospheric) Atmosphere(shown, if (shown == Page.Edit) animatedAccent else Gold, haze) else null
+                    CompositionLocalProvider(LocalAtmosphere provides surface) {
+                        SunsetBackground(Modifier.fillMaxSize())
+                    }
+                }
                 Scaffold(
                     Modifier.fillMaxSize().safeDrawingPadding(),
                     containerColor = Color.Transparent,
@@ -260,50 +277,56 @@ internal fun HealthApp(
                     },
                     snackbarHost = { SnackbarHost(snackbar) },
                 ) { padding ->
-                    holder.SaveableStateProvider(route) {
-                        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-                            Column(
-                                Modifier.widthIn(max = 720.dp).fillMaxWidth().fillMaxHeight()
-                                    .verticalScroll(rememberScrollState()).padding(horizontal = 13.dp)
-                                    .padding(bottom = 14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                when (page) {
-                                    Page.Today -> Dashboard(
-                                        day, today, tracked, dayEntries, loading, !busy,
-                                        showSettings = { navigate(Page.Widgets) },
-                                        chooseDate = { datePicker = true },
-                                        stepDate = { selectedDay = day.plusDays(it).coerceIn(LocalDate.of(1900, 1, 1), today).toString() },
-                                        onCounter = { if (it.habit == Habit.Sleep) openSleep() else editCounter(it) },
-                                        change = ::change,
-                                        editLog = { openLog(it.habit, it.id) },
-                                        manage = { navigate(Page.Items) },
-                                    )
-                                    Page.Statistics -> Statistics(allEntries, today, counters, loading)
-                                    Page.Insights -> Insights(allEntries, day, tracked, loading, ::navigate,
-                                        onHabit = { habit -> if (habit == Habit.Sleep) openSleep() else openLog(habit) })
-                                    Page.Sleep -> SleepScreen(
-                                        allEntries, day, today, counters.first { it.habit == Habit.Sleep }, loading, busy, sleepId, ::back,
-                                        onSave = { entry, onSaved -> mutate("Sleep saved", onSuccess = onSaved) { store.save(entry); null } },
-                                    )
-                                    Page.Edit -> CounterEditor(
-                                        counters.first { it.habit.name == editHabit }, ::back,
-                                        save = { store.saveCounter(it); refresh(); back() },
-                                        onAccentChanged = { editingAccent = it },
-                                    )
-                                    Page.Widgets -> WidgetSettings(store, revision, counters, allEntries.filter { it.date == today }, today, previewTime, appearance, ::back, ::refresh,
-                                        openItems = { navigate(Page.Items) }, openReminders = { navigate(Page.Reminders) })
-                                    Page.Items -> {
-                                        ScreenHeader("Manage items", back = ::back)
-                                        ItemsScreen(store, revision, ::refresh, ::editCounter)
-                                    }
-                                    Page.Reminders -> {
-                                        ScreenHeader("Smart reminders", back = ::back)
-                                        RemindersScreen(store, revision, ::refresh)
+                    AnimatedContent(page, Modifier.fillMaxSize().padding(padding),
+                        transitionSpec = { slideFade(motion, navigationDirection(initialState, targetState) * layoutSign) },
+                        label = "Page transition",
+                    ) { shown ->
+                        holder.SaveableStateProvider(shown.name) {
+                            Box(Modifier.fillMaxSize().outgoingLayer(shown != page), contentAlignment = Alignment.TopCenter) {
+                                Column(
+                                    Modifier.widthIn(max = 720.dp).fillMaxWidth().fillMaxHeight()
+                                        .verticalScroll(rememberScrollState()).padding(horizontal = 13.dp)
+                                        .padding(bottom = 14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    when (shown) {
+                                        Page.Today -> Dashboard(
+                                            day, today, tracked, dayEntries, loading, !busy,
+                                            showSettings = { navigate(Page.Widgets) },
+                                            chooseDate = { datePicker = true },
+                                            stepDate = { selectedDay = day.plusDays(it).coerceIn(LocalDate.of(1900, 1, 1), today).toString() },
+                                            onCounter = { if (it.habit == Habit.Sleep) openSleep() else editCounter(it) },
+                                            change = ::change,
+                                            editLog = { openLog(it.habit, it.id) },
+                                            manage = { navigate(Page.Items) },
+                                        )
+                                        Page.Statistics -> Statistics(allEntries, today, counters, loading)
+                                        Page.Insights -> Insights(allEntries, day, tracked, loading, ::navigate,
+                                            onHabit = { habit -> if (habit == Habit.Sleep) openSleep() else openLog(habit) })
+                                        Page.Sleep -> SleepScreen(
+                                            allEntries, day, today, counters.first { it.habit == Habit.Sleep }, loading, busy, sleepId, ::back,
+                                            onSave = { entry, onSaved -> mutate("Sleep saved", onSuccess = onSaved) { store.save(entry); null } },
+                                        )
+                                        Page.Edit -> CounterEditor(
+                                            counters.first { it.habit.name == editHabit }, ::back,
+                                            save = { store.saveCounter(it); refresh(); back() },
+                                            onAccentChanged = { if (shown == page) editingAccent = it },
+                                            active = shown == page,
+                                        )
+                                        Page.Widgets -> WidgetSettings(store, revision, counters, allEntries.filter { it.date == today }, today, previewTime, appearance, ::back, ::refresh,
+                                            openItems = { navigate(Page.Items) }, openReminders = { navigate(Page.Reminders) })
+                                        Page.Items -> {
+                                            ScreenHeader("Manage items", back = ::back)
+                                            ItemsScreen(store, revision, ::refresh, ::editCounter)
+                                        }
+                                        Page.Reminders -> {
+                                            ScreenHeader("Smart reminders", back = ::back)
+                                            RemindersScreen(store, revision, ::refresh)
+                                        }
                                     }
                                 }
                             }
-                        }
+                    }
                     }
                 }
             }
@@ -344,7 +367,7 @@ private fun SunsetNav(active: Page, navigate: (Page) -> Unit, quickAdd: () -> Un
         Triple(Page.Insights, "Insights", LpGlyph.Bulb),
         Triple(Page.Widgets, "Me", LpGlyph.Person),
     )
-    Row(
+    BoxWithConstraints(
         Modifier.fillMaxWidth().heightIn(min = 61.dp).frostedGlass(shape)
             .then(if (dark) Modifier.drawWithCache {
                 val center = Offset(size.width * .50f, size.height * .58f)
@@ -355,30 +378,34 @@ private fun SunsetNav(active: Page, navigate: (Page) -> Unit, quickAdd: () -> Un
                 )
                 onDrawBehind { drawCircle(glow, radius, center) }
             } else Modifier).padding(horizontal = 7.dp).selectableGroup(),
-        verticalAlignment = Alignment.CenterVertically,
+        contentAlignment = Alignment.Center,
     ) {
-        destinations.forEachIndexed { index, (page, label, icon) ->
-            if (index == 2) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    GlassIcon(LpGlyph.Add, "Quick add", quickAdd, hot = true, size = 47)
+        val selected = destinations.indexOfFirst { it.first == active }.coerceAtLeast(0)
+        Box(Modifier.movingIndicator(maxWidth, if (selected >= 2) selected + 1 else selected, 5).align(Alignment.CenterStart)
+            .height(48.dp).padding(horizontal = 4.dp)
+            .lpGloss(RoundedCornerShape(18.dp), LpGlassFinish.Amber, accent = Color(0xFFD98847), glow = .68f))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            destinations.forEachIndexed { index, (page, label, icon) ->
+                if (index == 2) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        GlassIcon(LpGlyph.Add, "Quick add", quickAdd, hot = true, size = 47)
+                    }
                 }
-            }
-            val chosen = active == page
-            val ink = if (chosen) accentInk() else scenicMuted()
-            Box(
-                Modifier.weight(1f).heightIn(min = 56.dp)
-                    .selectable(chosen, role = Role.Tab) { navigate(page) },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (chosen) Box(Modifier.matchParentSize().padding(horizontal = 4.dp, vertical = 4.dp)
-                    .lpGloss(RoundedCornerShape(18.dp), LpGlassFinish.Amber, accent = Color(0xFFD98847), glow = .68f))
-                Column(
-                    Modifier.padding(vertical = 5.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                val chosen = active == page
+                val ink = if (chosen) accentInk() else scenicMuted()
+                Box(
+                    Modifier.weight(1f).heightIn(min = 56.dp)
+                        .selectable(chosen, role = Role.Tab) { navigate(page) },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    LpIcon(icon, Modifier.size(21.dp), tint = if (chosen) scenicText() else ink)
-                    Text(label, style = LifePlus.type.meta, color = if (chosen) scenicText() else ink)
+                    Column(
+                        Modifier.padding(vertical = 5.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        LpIcon(icon, Modifier.size(21.dp), tint = if (chosen) scenicText() else ink)
+                        Text(label, style = LifePlus.type.meta, color = if (chosen) scenicText() else ink)
+                    }
                 }
             }
         }

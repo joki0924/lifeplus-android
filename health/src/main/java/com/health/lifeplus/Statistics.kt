@@ -1,5 +1,7 @@
 package com.health.lifeplus
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -18,9 +20,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -46,7 +50,7 @@ internal fun Statistics(entries: List<HealthEntry>, today: LocalDate, counters: 
     val chartHabits = listOf(Habit.Water, Habit.Steps)
     ScreenHeader("Statistics", "Track your progress over time", LpGlyph.Analytics)
     SunsetTabs(periods, period) { period = it; offset = 0L }
-    DateNavigator(periodLabel(start, end), { if (offset < 365 / days) offset++ }, { offset-- }, offset > 0)
+    DateNavigator(periodLabel(start, end), { if (offset < 365 / days) offset++ }, { offset-- }, offset > 0, order = end.toEpochDay())
 
     chartHabits.forEachIndexed { index, habit ->
         val counter = counters.first { it.habit == habit }
@@ -88,6 +92,8 @@ internal fun averageLabel(counter: Counter, average: Double): String = when {
     else -> decimal(average)
 }
 
+private data class ChartPlot(val start: LocalDate, val end: LocalDate, val totals: Map<LocalDate, Int>)
+
 @Composable
 internal fun ChartCard(
     title: String, counter: Counter, totals: Map<LocalDate, Int>, start: LocalDate, end: LocalDate,
@@ -109,9 +115,8 @@ internal fun ChartCard(
         Habit.Water -> 500.0
         else -> 4.0
     }
-    val max = maxOf(totals.values.maxOrNull() ?: 0, counter.goal, 1)
-    val ceiling = ceil(max * 1.15 / scaleUnit).coerceAtLeast(4.0) * scaleUnit
     val color = if (LifePlus.colors.high) LifePlus.colors.palette.action else counterColors[counter.color]
+    val motion = LifePlus.motion
     val grid = LifePlus.colors.palette.outlineSoft
     val dataLine = if (LifePlus.colors.dark) color else LifePlus.colors.palette.action
 
@@ -124,84 +129,97 @@ internal fun ChartCard(
                 color = scenicMuted(), style = LifePlus.type.meta,
             )
         }
-        if (loading && average == null || totals.isEmpty()) {
-            Box(Modifier.fillMaxWidth().height(height.dp), contentAlignment = Alignment.Center) {
-                Text(if (loading) "Loading entries…" else "No entries in this period", style = LifePlus.type.meta, color = scenicMuted())
-            }
-        } else {
-            Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Column(Modifier.width(28.dp).height(height.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                    for (mark in 5 downTo 0) {
-                        val value = ceiling * mark / 5 / divisor
-                        Text(if (value >= 1000) "${decimal(value / 1000)}k" else decimal(value),
-                            Modifier.fillMaxWidth(), style = LifePlus.type.meta, color = scenicMuted(), textAlign = TextAlign.End)
-                    }
+        val target = ChartPlot(start, end, totals)
+        Crossfade(target, animationSpec = motion.transition(motion.routeEnter), label = "Chart range") { plot ->
+            val count = (plot.end.toEpochDay() - plot.start.toEpochDay()).toInt() + 1
+            val days = List(count) { plot.start.plusDays(it.toLong()) }
+            val max = maxOf(plot.totals.values.maxOrNull() ?: 0, counter.goal, 1)
+            val ceiling = ceil(max * 1.15 / scaleUnit).coerceAtLeast(4.0) * scaleUnit
+            val reveal = remember(plot) { Animatable(if (motion.reduced) 1f else 0f) }
+            LaunchedEffect(motion.reduced, reveal) { reveal.animateTo(1f, motion.transition(motion.chart)) }
+            if (plot.totals.isEmpty()) {
+                Box(Modifier.fillMaxWidth().height(height.dp), contentAlignment = Alignment.Center) {
+                    Text(if (loading) "Loading entries…" else "No entries in this period", style = LifePlus.type.meta, color = scenicMuted())
                 }
-                Column(Modifier.weight(1f)) {
-                    Canvas(Modifier.fillMaxWidth().height(height.dp)
-                        .pointerInput(count) {
-                            detectTapGestures { position ->
-                                selection = ((position.x / size.width) * count).toInt().coerceIn(0, count - 1)
-                            }
-                        }.semantics {
-                            val selectedDate = days.getOrNull(selection)
-                            val overview = "$title, ${totals.size} of $count days logged, ${periodLabel(start, end)}"
-                            contentDescription = if (selectedDate == null) overview else
-                                "$overview. ${selectedDate.displayDate()}, ${totals[selectedDate]?.let(counter::amount) ?: "No entry"}"
-                            customActions = buildList {
-                                if (selection > 0) add(CustomAccessibilityAction("Previous day") { selection--; true })
-                                if (selection < count - 1) add(CustomAccessibilityAction("Next day") { selection++; true })
-                            }
-                        }) {
-                        val inset = 5.dp.toPx()
-                        val area = size.height - inset * 2
-                        val slot = size.width / count
-                        for (index in 0..5) {
-                            val y = inset + area * index / 5
-                            drawLine(grid, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+            } else {
+                Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.width(28.dp).height(height.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                        for (mark in 5 downTo 0) {
+                            val value = ceiling * mark / 5 / divisor
+                            Text(if (value >= 1000) "${decimal(value / 1000)}k" else decimal(value),
+                                Modifier.fillMaxWidth(), style = LifePlus.type.meta, color = scenicMuted(), textAlign = TextAlign.End)
                         }
-                        if (selection >= 0) {
-                            val x = (selection + .5f) * slot
-                            drawLine(dataLine.copy(alpha = .5f), Offset(x, inset), Offset(x, inset + area), 1.dp.toPx())
-                        }
-                        val points = days.mapIndexed { index, day ->
-                            totals[day]?.let { Offset((index + .5f) * slot, inset + area * (1 - (it / ceiling).toFloat())) }
-                        }
-                        if (trendLine) {
-                            points.zipWithNext().forEach { (a, b) ->
-                                if (a != null && b != null) {
-                                    val fill = Path().apply {
-                                        moveTo(a.x, inset + area); lineTo(a.x, a.y); lineTo(b.x, b.y)
-                                        lineTo(b.x, inset + area); close()
-                                    }
-                                    drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = .32f), Color.Transparent)))
-                                    drawLine(dataLine, a, b, 2.4.dp.toPx(), StrokeCap.Round)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        val chartInteraction = if (plot != target) Modifier.clearAndSetSemantics { }
+                        else Modifier.pointerInput(count) {
+                                detectTapGestures { position ->
+                                    selection = ((position.x / size.width) * count).toInt().coerceIn(0, count - 1)
+                                }
+                            }.semantics {
+                                val selectedDate = days.getOrNull(selection)
+                                val overview = "$title, ${totals.size} of $count days logged, ${periodLabel(start, end)}"
+                                contentDescription = if (selectedDate == null) overview else
+                                    "$overview. ${selectedDate.displayDate()}, ${totals[selectedDate]?.let(counter::amount) ?: "No entry"}"
+                                customActions = buildList {
+                                    if (selection > 0) add(CustomAccessibilityAction("Previous day") { selection--; true })
+                                    if (selection < count - 1) add(CustomAccessibilityAction("Next day") { selection++; true })
                                 }
                             }
-                            points.filterNotNull().forEach {
-                                drawCircle(dataLine.copy(alpha = .28f), 6.dp.toPx(), it)
-                                drawCircle(dataLine, 3.4.dp.toPx(), it)
+                        Canvas(Modifier.fillMaxWidth().height(height.dp).then(chartInteraction)) {
+                            val inset = 5.dp.toPx()
+                            val area = size.height - inset * 2
+                            val slot = size.width / count
+                            for (index in 0..5) {
+                                val y = inset + area * index / 5
+                                drawLine(grid, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
                             }
-                        } else {
-                            points.filterNotNull().forEach { point ->
-                                val width = minOf(slot * .55f, 20.dp.toPx())
-                                val bottom = inset + area
-                                val h = (bottom - point.y).coerceAtLeast(2.dp.toPx())
-                                drawRoundRect(Brush.verticalGradient(
-                                    listOf(color, color.copy(alpha = .54f)), startY = point.y, endY = point.y + h,
-                                ), Offset(point.x - width / 2, point.y), Size(width, h), CornerRadius(3.dp.toPx()))
+                            if (plot == target && selection >= 0) {
+                                val x = (selection + .5f) * slot
+                                drawLine(dataLine.copy(alpha = .5f), Offset(x, inset), Offset(x, inset + area), 1.dp.toPx())
+                            }
+                            val points = days.mapIndexed { index, day ->
+                                plot.totals[day]?.let { Offset((index + .5f) * slot, inset + area * (1 - (it / ceiling).toFloat())) }
+                            }
+                            if (trendLine) clipRect(right = size.width * reveal.value) {
+                                points.zipWithNext().forEach { (a, b) ->
+                                    if (a != null && b != null) {
+                                        val fill = Path().apply {
+                                            moveTo(a.x, inset + area); lineTo(a.x, a.y); lineTo(b.x, b.y)
+                                            lineTo(b.x, inset + area); close()
+                                        }
+                                        drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = .32f), Color.Transparent)))
+                                        drawLine(dataLine, a, b, 2.4.dp.toPx(), StrokeCap.Round)
+                                    }
+                                }
+                                points.filterNotNull().forEach {
+                                    drawCircle(dataLine.copy(alpha = .28f), 6.dp.toPx(), it)
+                                    drawCircle(dataLine, 3.4.dp.toPx(), it)
+                                }
+                            } else {
+                                points.filterNotNull().forEach { point ->
+                                    val width = minOf(slot * .55f, 20.dp.toPx())
+                                    val bottom = inset + area
+                                    val h = ((bottom - point.y) * reveal.value).coerceAtLeast(0.5.dp.toPx())
+                                    val top = bottom - h
+                                    drawRoundRect(Brush.verticalGradient(
+                                        listOf(color, color.copy(alpha = .54f)), startY = top, endY = bottom,
+                                    ), Offset(point.x - width / 2, top), Size(width, h), CornerRadius(3.dp.toPx()))
+                                }
                             }
                         }
-                    }
-                    Row(Modifier.fillMaxWidth()) {
-                        val labelDays = if (count > 7) listOf(days.first(), days[count / 2], days.last()) else days
-                        labelDays.forEach { date ->
-                            Text(if (count > 7) date.format(shortDate) else date.format(weekday), Modifier.weight(1f),
-                                style = LifePlus.type.meta, color = scenicMuted(), textAlign = TextAlign.Center, maxLines = 1)
+                        Row(Modifier.fillMaxWidth()) {
+                            val labelDays = if (count > 7) listOf(days.first(), days[count / 2], days.last()) else days
+                            labelDays.forEach { date ->
+                                Text(if (count > 7) date.format(shortDate) else date.format(weekday), Modifier.weight(1f),
+                                    style = LifePlus.type.meta, color = scenicMuted(), textAlign = TextAlign.Center, maxLines = 1)
+                            }
                         }
                     }
                 }
             }
+        }
+        if (totals.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 val selectedDate = days.getOrNull(selection)
                 val label = if (selectedDate == null) "${totals.size} of $count days logged" else

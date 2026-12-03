@@ -26,6 +26,7 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 dependencies {
     implementation(project(":core:designsystem"))
     implementation(libs.activity)
+    implementation(libs.compose.animation)
     implementation(libs.haze) {
         exclude(group = "org.jetbrains.compose.ui")
         exclude(group = "org.jetbrains.compose.foundation")

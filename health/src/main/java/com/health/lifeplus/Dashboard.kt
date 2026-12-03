@@ -1,5 +1,11 @@
 package com.health.lifeplus
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -10,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +39,7 @@ internal fun Dashboard(
     Spacer(Modifier.height(52.dp))
     DateNavigator(
         if (day == today) "Today, ${day.format(DateTimeFormatter.ofPattern("MMM d (EEE)"))}" else day.displayDate(),
-        previous = { stepDate(-1L) }, next = { stepDate(1L) }, canNext = day < today, select = chooseDate,
+        order = day.toEpochDay(), previous = { stepDate(-1L) }, next = { stepDate(1L) }, canNext = day < today, select = chooseDate,
     )
 
     GlassSurface(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 9.dp, vertical = 4.dp)) {
@@ -44,11 +51,13 @@ internal fun Dashboard(
             val known = entries.any { it.habit == counter.habit }
             val total = entries.total(counter.habit)
             val adjustable = counter.habit != Habit.Sleep || entries.any { it.habit == Habit.Sleep && it.start == null && it.amount > 0 }
-            CounterRow(
-                counter, total.takeIf { known }, loading && !known, editable && !loading,
-                adjustable, onOpen = { onCounter(counter) },
-                onSubtract = { change(counter, -1) }, onAdd = { change(counter, 1) },
-            )
+            key(counter.habit) {
+                CounterRow(
+                    counter, total.takeIf { known }, loading && !known, editable && !loading,
+                    adjustable, modifier = Modifier.riseIn(index), onOpen = { onCounter(counter) },
+                    onSubtract = { change(counter, -1) }, onAdd = { change(counter, 1) },
+                )
+            }
             if (index < counters.lastIndex) {
                 HorizontalDivider(Modifier.padding(start = 56.dp, end = 4.dp), color = LifePlus.colors.palette.outlineSoft)
             }
@@ -61,27 +70,33 @@ internal fun Dashboard(
         Spacer(Modifier.weight(1f))
         LpButton("Manage items", manage, variant = LpButtonVariant.Text, size = LpSize.Compact)
     }
-    if (showLog) GlassSurface(Modifier.fillMaxWidth()) {
-        if (entries.isEmpty()) Text("No entries for this date.", color = scenicMuted())
-        entries.forEach { entry ->
-            val counter = counters.firstOrNull { it.habit == entry.habit }
-            Row(Modifier.fillMaxWidth().heightIn(min = 49.dp).clickable { editLog(entry) },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (counter != null) CounterBadge(counter, size = 29)
-                Column(Modifier.weight(1f)) {
-                    Text("${counter?.title ?: entry.habit.title} · ${counter?.amount(entry.amount) ?: entry.habit.amount(entry.amount)}",
-                        color = scenicText(), style = LifePlus.type.control)
-                    if (entry.note.isNotBlank()) Text(entry.note, color = scenicMuted(), style = LifePlus.type.meta)
+    val motion = LifePlus.motion
+    AnimatedVisibility(showLog,
+        enter = fadeIn(motion.transition(motion.expand)) + expandVertically(motion.transition(motion.expand)),
+        exit = fadeOut(motion.transition(motion.expand)) + shrinkVertically(motion.transition(motion.expand)),
+    ) {
+        GlassSurface(Modifier.fillMaxWidth()) {
+            if (entries.isEmpty()) Text("No entries for this date.", color = scenicMuted())
+            entries.forEach { entry ->
+                val counter = counters.firstOrNull { it.habit == entry.habit }
+                Row(Modifier.fillMaxWidth().heightIn(min = 49.dp).tactileClick { editLog(entry) },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (counter != null) CounterBadge(counter, size = 29)
+                    Column(Modifier.weight(1f)) {
+                        Text("${counter?.title ?: entry.habit.title} · ${counter?.amount(entry.amount) ?: entry.habit.amount(entry.amount)}",
+                            color = scenicText(), style = LifePlus.type.control)
+                        if (entry.note.isNotBlank()) Text(entry.note, color = scenicMuted(), style = LifePlus.type.meta)
+                    }
+                    Text(entry.time.displayTime(), color = scenicMuted(), style = LifePlus.type.meta)
+                    LpIcon(LpGlyph.ChevronEnd, Modifier.size(15.dp), tint = scenicMuted())
                 }
-                Text(entry.time.displayTime(), color = scenicMuted(), style = LifePlus.type.meta)
-                LpIcon(LpGlyph.ChevronEnd, Modifier.size(15.dp), tint = scenicMuted())
             }
         }
     }
 }
 
 @Composable
-internal fun DateNavigator(label: String, previous: () -> Unit, next: () -> Unit, canNext: Boolean, select: (() -> Unit)? = null) {
+internal fun DateNavigator(label: String, previous: () -> Unit, next: () -> Unit, canNext: Boolean, select: (() -> Unit)? = null, order: Long = 0) {
     GlassSurface(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             GlassIcon(LpGlyph.ChevronStart, "Previous date", previous, plain = true)
@@ -94,7 +109,7 @@ internal fun DateNavigator(label: String, previous: () -> Unit, next: () -> Unit
                 if (select != null) Box(Modifier.matchParentSize().padding(horizontal = 4.dp, vertical = 4.dp).lpGloss(shape))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (select != null) LpIcon(LpGlyph.Calendar, Modifier.size(18.dp), tint = scenicText())
-                    Text(label, color = scenicText(), style = LifePlus.type.control, fontWeight = FontWeight.SemiBold)
+                    MotionValue(label, order, scenicText(), LifePlus.type.control.copy(fontWeight = FontWeight.SemiBold))
                 }
             }
             GlassIcon(LpGlyph.ChevronEnd, "Next date", next, plain = true, enabled = canNext)
@@ -106,10 +121,12 @@ internal fun DateNavigator(label: String, previous: () -> Unit, next: () -> Unit
 internal fun CounterRow(
     counter: Counter, total: Int?, pending: Boolean, editable: Boolean,
     adjustable: Boolean, onOpen: () -> Unit, onSubtract: () -> Unit, onAdd: () -> Unit,
-    compact: Boolean = false,
+    modifier: Modifier = Modifier, compact: Boolean = false,
 ) {
     val badgeSize = if (compact) 31 else 44
-    val progress = if (total != null && counter.goal > 0) (total.toFloat() / counter.goal).coerceIn(0f, 1f) else 0f
+    val motion = LifePlus.motion
+    val target = if (total != null && counter.goal > 0) (total.toFloat() / counter.goal).coerceIn(0f, 1f) else 0f
+    val progress by animateFloatAsState(target, motion.transition(motion.arc), label = "Habit progress")
     val accent = if (LifePlus.colors.high) LifePlus.colors.palette.action else counterColors[counter.color]
     val text = when {
         pending -> "Loading"
@@ -117,17 +134,17 @@ internal fun CounterRow(
         counter.habit == Habit.Steps && counter.unit == "steps" -> "${counter.format(total)} / ${counter.format(counter.goal)}"
         else -> "${counter.format(total)} / ${counter.amount(counter.goal)}"
     }
-    Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 49.dp else 64.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().heightIn(min = if (compact) 49.dp else 64.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
-                .clickable(role = Role.Button, onClickLabel = if (counter.habit == Habit.Sleep) "View sleep" else "Edit counter", onClick = onOpen)
+                .tactileClick(if (counter.habit == Habit.Sleep) "View sleep" else "Edit counter", onOpen)
                 .padding(horizontal = 3.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             CounterBadge(counter, size = badgeSize)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 3.dp)) {
                 Text(counter.title, color = scenicText(), style = LifePlus.type.control, fontWeight = FontWeight.SemiBold)
-                Text(text, color = scenicMuted(), style = LifePlus.type.meta)
+                MotionValue(text, total?.toLong() ?: -1L, scenicMuted(), LifePlus.type.meta)
                 if (!compact) {
                     val track = if (LifePlus.colors.dark) androidx.compose.ui.graphics.Color(0xFF786768) else LifePlus.colors.palette.outlineSoft
                     Box(Modifier.fillMaxWidth().padding(end = 5.dp).height(5.dp).clip(RoundedCornerShape(50)).background(track)) {

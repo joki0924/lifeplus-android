@@ -1,6 +1,7 @@
 package com.health.lifeplus
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -101,6 +102,12 @@ internal fun GlassIcon(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val finish = if (hot) LpGlassFinish.Amber else LpGlassFinish.Smoke
+    val motion = LifePlus.motion
+    val restingGlow = when { size >= 46 -> .89f; hot -> .57f; plain -> 0f; else -> .16f }
+    val glow by animateFloatAsState(
+        if (pressed && !motion.reduced) (restingGlow + .21f).coerceAtMost(1f) else restingGlow,
+        motion.transition(if (pressed) motion.press else motion.highlight), label = "Press bloom",
+    )
     val faceSize = if (plain) minOf(size, 28) else size
     Box(
         modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
@@ -109,8 +116,8 @@ internal fun GlassIcon(
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(faceSize.dp).lpGloss(CircleShape, finish, accent = Orange,
-                glow = when { size >= 46 -> 1f; hot -> .70f; plain -> 0f; else -> .19f },
+            Modifier.size(faceSize.dp).pressScale(pressed, .94f).lpGloss(CircleShape, finish, accent = Orange,
+                glow = glow,
                 enabled = enabled, pressed = pressed),
             contentAlignment = Alignment.Center,
         ) {
@@ -148,27 +155,28 @@ internal fun CounterBadge(counter: Counter, modifier: Modifier = Modifier, size:
 internal fun SunsetTabs(values: List<String>, index: Int, select: (Int) -> Unit) {
     val c = LifePlus.colors
     val shape = RoundedCornerShape(50)
-    Row(
+    BoxWithConstraints(
         Modifier.fillMaxWidth().frostedGlass(shape)
             .background(if (c.dark && !c.high) Color(0x55201724) else Color.Transparent, shape)
             .padding(horizontal = 3.dp).selectableGroup(),
-        verticalAlignment = Alignment.CenterVertically,
+        contentAlignment = Alignment.Center,
     ) {
-        values.forEachIndexed { position, label ->
-            val active = index == position
-            val source = remember { MutableInteractionSource() }
-            val pressed by source.collectIsPressedAsState()
-            Box(
-                Modifier.weight(1f).heightIn(min = 48.dp)
-                    .selectable(active, source, ripple(bounded = false), role = Role.Tab) { select(position) },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (active || pressed) Box(Modifier.matchParentSize().padding(horizontal = 1.dp, vertical = 3.dp)
-                    .lpGloss(shape, if (active) LpGlassFinish.Honey else LpGlassFinish.Smoke,
-                        glow = if (active) .67f else 0f, pressed = pressed))
-                Text(label, Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
-                    style = LifePlus.type.meta, color = if (active && c.dark && !c.high) DarkInk else scenicText(),
-                    textAlign = TextAlign.Center, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+        Box(Modifier.movingIndicator(maxWidth, index, values.size).align(Alignment.CenterStart).height(42.dp).padding(horizontal = 1.dp)
+            .lpGloss(shape, LpGlassFinish.Honey, glow = .67f))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            values.forEachIndexed { position, label ->
+                val active = index == position
+                val source = remember { MutableInteractionSource() }
+                val pressed by source.collectIsPressedAsState()
+                Box(
+                    Modifier.weight(1f).heightIn(min = 48.dp)
+                        .selectable(active, source, ripple(bounded = false), role = Role.Tab) { select(position) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label, Modifier.pressScale(pressed).padding(horizontal = 4.dp, vertical = 6.dp),
+                        style = LifePlus.type.meta, color = if (active && c.dark && !c.high) DarkInk else scenicText(),
+                        textAlign = TextAlign.Center, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+                }
             }
         }
     }
@@ -186,7 +194,7 @@ internal fun GlassTextButton(
     val ink = if (enabled) c.palette.action else c.disabledFg
     Row(
         Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp)
-            .clickable(source, ripple(bounded = false), enabled, role = Role.Button, onClick = onClick)
+            .clickable(source, ripple(bounded = false), enabled, role = Role.Button, onClick = onClick).pressScale(pressed)
             .padding(vertical = 5.dp, horizontal = 2.dp)
             .lpGloss(RoundedCornerShape(50), pressed = pressed, enabled = enabled)
             .padding(horizontal = 13.dp, vertical = 6.dp),

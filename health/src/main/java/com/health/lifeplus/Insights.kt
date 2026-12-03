@@ -1,8 +1,20 @@
 package com.health.lifeplus
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -15,7 +27,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.health.lifeplus.core.designsystem.*
@@ -38,18 +49,33 @@ internal fun Insights(
     val week = entries.filter { it.date in from..day }
     val metrics = counters.flatMap { counter -> week.dailyTotals(counter.habit, from, day).values.map { goalScore(counter, it) } }
     val score = metrics.takeIf { it.isNotEmpty() }?.let { (it.average() * 100).roundToInt() }
+    val motion = LifePlus.motion
+    val displayed = remember { Animatable(if (motion.reduced) (score ?: 0).toFloat() else 0f) }
+    LaunchedEffect(score, motion.reduced) {
+        if (score != null) displayed.animateTo(score.toFloat(), motion.transition(motion.count))
+    }
     var explain by rememberSaveable { mutableStateOf(false) }
     ScreenHeader("Insights", "Your health analysis\n& recommendations", LpGlyph.Sparkle)
     Spacer(Modifier.height(28.dp))
     GlassSurface(Modifier.fillMaxWidth(), bright = true, padding = PaddingValues(13.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 75.dp).clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClickLabel = "Explain score") { explain = true },
+            .tactileClick("Explain score") { explain = true },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(85.dp, 73.dp), contentAlignment = Alignment.Center) {
                 if (LifePlus.colors.dark && !LifePlus.colors.high) {
+                    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+                    val glow = if (motion.reduced || !lifecycleState.isAtLeast(Lifecycle.State.RESUMED)) null
+                        else rememberInfiniteTransition(label = "Heart glow").animateFloat(
+                            initialValue = .48f, targetValue = .68f,
+                            animationSpec = infiniteRepeatable(
+                                androidx.compose.animation.core.tween(motion.breathe, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                                RepeatMode.Reverse,
+                            ),
+                            label = "Heart bloom",
+                        )
                     Canvas(Modifier.fillMaxSize()) {
                         val radius = size.minDimension * .56f
-                        drawCircle(Brush.radialGradient(listOf(Orange.copy(alpha = .56f), Color.Transparent), Offset(size.width / 2, size.height / 2), radius), radius)
+                        drawCircle(Brush.radialGradient(listOf(Orange.copy(alpha = glow?.value ?: .56f), Color.Transparent), Offset(size.width / 2, size.height / 2), radius), radius)
                     }
                 }
                 ArtworkIcon(LpGlyph.HeartPulse, Modifier.size(79.dp), accentInk())
@@ -57,7 +83,11 @@ internal fun Insights(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Health Score", color = scenicText(), style = LifePlus.type.control, fontWeight = FontWeight.SemiBold)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(score?.toString() ?: "—", style = LifePlus.type.heroValue, color = accentInk(Aqua))
+                    Text(
+                        if (score == null) "—" else displayed.value.roundToInt().toString(),
+                        Modifier.clearAndSetSemantics { text = AnnotatedString(score?.toString() ?: "—") },
+                        style = LifePlus.type.heroValue, color = accentInk(Aqua),
+                    )
                     Text("/ 100", style = LifePlus.type.control, color = scenicText())
                     if (score != null) {
                         val status = when {
@@ -84,7 +114,7 @@ internal fun Insights(
     if (reviewed.isEmpty()) {
         GlassSurface(Modifier.fillMaxWidth()) { Text("Track a habit to see recommendations.", color = scenicMuted()) }
     }
-    reviewed.forEach { counter ->
+    reviewed.forEachIndexed { index, counter ->
         val todaysEntries = week.filter { it.habit == counter.habit && it.date == day }
         val amount = todaysEntries.total(counter.habit)
         val entryKnown = todaysEntries.isNotEmpty()
@@ -100,7 +130,7 @@ internal fun Insights(
             val remaining = if (!counter.habit.upperLimit && amount < counter.goal) " ${counter.amount(counter.goal - amount)} to go." else ""
             "${counter.amount(amount)} recorded. Your $label is ${counter.amount(counter.goal)}.$remaining"
         }
-        InsightCard(title, copy, counter.icon, counterColors[counter.color], counter = counter) { onHabit(counter.habit) }
+        InsightCard(title, copy, counter.icon, counterColors[counter.color], counter = counter, entrance = index + 1) { onHabit(counter.habit) }
     }
     if (explain) AlertDialog(
         onDismissRequest = { explain = false }, title = { Text("About the Health Score") },
@@ -128,10 +158,10 @@ private fun trendCopy(counters: List<Counter>, entries: List<HealthEntry>, day: 
 
 @Composable
 private fun InsightCard(
-    title: String, copy: String, icon: LpGlyph, tint: Color, counter: Counter? = null, onOpen: () -> Unit,
+    title: String, copy: String, icon: LpGlyph, tint: Color, counter: Counter? = null, entrance: Int = 0, onOpen: () -> Unit,
 ) {
-    GlassSurface(Modifier.fillMaxWidth(), padding = PaddingValues(0.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 66.dp).clickable(role = Role.Button, onClick = onOpen).padding(11.dp),
+    GlassSurface(Modifier.fillMaxWidth().riseIn(entrance), padding = PaddingValues(0.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 66.dp).tactileClick(onClick = onOpen).padding(11.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
             if (counter != null) CounterBadge(counter, size = 40)
             else LpIcon(icon, Modifier.size(27.dp), tint = tint)

@@ -1,6 +1,12 @@
 package com.health.lifeplus
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.ripple
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -25,7 +31,7 @@ import com.health.lifeplus.core.designsystem.*
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CounterEditor(
-    original: Counter, onBack: () -> Unit, save: (Counter) -> Unit, onAccentChanged: (Color) -> Unit,
+    original: Counter, onBack: () -> Unit, save: (Counter) -> Unit, onAccentChanged: (Color) -> Unit, active: Boolean = true,
 ) {
     var name by rememberSaveable(original.habit) { mutableStateOf(original.title) }
     var icon by rememberSaveable(original.habit) { mutableStateOf(original.icon.name) }
@@ -50,12 +56,15 @@ internal fun CounterEditor(
         if (dirty) confirm = true else onBack()
     }
     SideEffect { onAccentChanged(counterColors[color]) }
-    BackHandler { close() }
+    BackHandler(active) { close() }
+    val motion = LifePlus.motion
     ScreenHeader("Edit Counter", back = ::close, actionIcon = LpGlyph.Check, actionLabel = "Save counter", enabled = allowSave,
         onAction = { if (allowSave) save(counter) })
 
     Box(Modifier.fillMaxWidth().padding(bottom = 3.dp), contentAlignment = Alignment.Center) {
-        CounterBadge(counter, size = 70)
+        Crossfade(counter.icon, animationSpec = motion.transition(motion.preview), label = "Preview icon") { glyph ->
+            CounterBadge(counter.copy(icon = glyph), size = 70)
+        }
     }
     GlassSurface(Modifier.fillMaxWidth(), bright = true, padding = PaddingValues(horizontal = 13.dp, vertical = 10.dp)) {
         Text(name.ifBlank { "Untitled counter" }, color = scenicText(), style = LifePlus.type.control, fontWeight = FontWeight.SemiBold)
@@ -106,7 +115,7 @@ internal fun CounterEditor(
     EditorLine("Unit") {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).lpGloss(RoundedCornerShape(18.dp))
-                .clickable(role = Role.Button, onClickLabel = "Choose unit") { choices = "unit" }
+                .tactileClick("Choose unit") { choices = "unit" }
                 .padding(horizontal = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -117,13 +126,16 @@ internal fun CounterEditor(
     Text("Color", color = scenicText(), style = LifePlus.type.control)
     FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         counterColors.forEachIndexed { i, tint ->
+            val source = remember { MutableInteractionSource() }
+            val pressed by source.collectIsPressedAsState()
+            val glow by animateFloatAsState(if (i == color) .86f else .29f, motion.transition(motion.highlight), label = "Swatch glow")
             Box(
-                Modifier.size(48.dp).selectable(i == color, role = Role.RadioButton) { color = i }
+                Modifier.size(48.dp).selectable(i == color, source, ripple(), role = Role.RadioButton) { color = i }
                     .semantics { contentDescription = counterColorNames[i] },
                 contentAlignment = Alignment.Center,
             ) {
-                Box(Modifier.size(36.dp).lpGloss(CircleShape, LpGlassFinish.Color, tint,
-                    glow = if (i == color) .86f else .29f),
+                Box(Modifier.size(36.dp).pressScale(pressed, .94f)
+                    .lpGloss(CircleShape, LpGlassFinish.Color, tint, glow = glow, pressed = pressed),
                     contentAlignment = Alignment.Center) {
                     if (i == color) LpIcon(LpGlyph.Check, Modifier.size(19.dp), tint = scenicText())
                 }
@@ -216,11 +228,20 @@ private fun EditorLine(label: String, content: @Composable BoxScope.() -> Unit) 
 @Composable
 private fun OptionTile(selected: Boolean, label: String, select: () -> Unit, content: @Composable BoxScope.() -> Unit) {
     val shape = RoundedCornerShape(12.dp)
+    val motion = LifePlus.motion
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val accent by animateColorAsState(if (selected) Orange else Color(0xFF8F798A),
+        motion.transition(motion.highlight), label = "Icon tile color")
+    val glow by animateFloatAsState(if (selected) .88f else 0f, motion.transition(motion.highlight), label = "Icon tile glow")
     Box(
         Modifier.size(49.dp)
-            .lpGloss(shape, if (selected) LpGlassFinish.Amber else LpGlassFinish.Smoke, accent = Orange,
-                glow = if (selected) .88f else 0f)
-            .selectable(selected, role = Role.RadioButton, onClick = select).semantics { contentDescription = label },
-        contentAlignment = Alignment.Center, content = content,
-    )
+            .selectable(selected, source, ripple(), role = Role.RadioButton, onClick = select)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.matchParentSize().pressScale(pressed, .94f)
+            .lpGloss(shape, LpGlassFinish.Color, accent = accent, glow = glow, pressed = pressed))
+        content()
+    }
 }
