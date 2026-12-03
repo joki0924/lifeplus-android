@@ -64,6 +64,7 @@ enum class LpGlyph(private val data: String, private val mirror: Boolean = false
     Calendar("M4 6h16v15H4zM4 10h16M8 4v4M16 4v4"),
     Time("M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18M12 7v5l3 2"),
     ChevronStart("M15 5l-7 7l7 7", true), ChevronEnd("M9 5l7 7l-7 7", true),
+    ChevronDown("M5 9l7 7l7-7"), Pencil("M4 16L16 4l4 4L8 20H4zM13 7l4 4"),
     Check("M5 12l4 4L19 6"), Warning("M12 3l10 18H2zM12 9v4M12 17h.01"),
     Info("M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18M12 11v6M12 7h.01"),
     Lock("M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0v3"),

@@ -42,20 +42,21 @@ internal fun SleepScreen(
             Text(if (loading && latest == null) "Loading sleep…" else if (duration == null) "No sleep logged"
                 else if (day == today) "Last night" else day.displayDate(), color = scenicMuted(), style = LifePlus.type.meta)
             if (duration != null) {
-                val met = duration >= counter.goal
-                Box(Modifier.clip(RoundedCornerShape(50)).background(LifePlus.colors.status(
-                    if (met) LpTone.Success else LpTone.Neutral,
-                ).container).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                    Text(if (met) "Sleep goal met" else "Below your sleep goal", color = LifePlus.colors.status(
-                        if (met) LpTone.Success else LpTone.Neutral,
-                    ).ink, style = LifePlus.type.meta, fontWeight = FontWeight.SemiBold)
+                val enoughSleep = duration >= 7 * 60
+                val status = LifePlus.colors.status(if (enoughSleep) LpTone.Success else LpTone.Neutral)
+                Row(Modifier.clip(RoundedCornerShape(50)).background(status.container)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (enoughSleep) LpIcon(LpGlyph.Check, Modifier.size(15.dp), tint = status.ink)
+                    Text(if (enoughSleep) "Good Sleep" else "Below 7 hours",
+                        color = status.ink, style = LifePlus.type.meta, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         SectionLabel("Sleep Period", LpGlyph.Bed, Modifier.weight(1f))
-        GlassIcon(if (latest == null) LpGlyph.Add else LpGlyph.Reorder, if (latest == null) "Log sleep period" else "Edit sleep period",
+        GlassIcon(if (latest == null) LpGlyph.Add else LpGlyph.Pencil, if (latest == null) "Log sleep period" else "Edit sleep period",
             { showingEditor = true }, plain = true, enabled = !loading && !busy)
     }
     GlassSurface(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 10.dp, vertical = 3.dp)) {

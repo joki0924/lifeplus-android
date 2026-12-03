@@ -53,7 +53,7 @@ internal fun Insights(
                         drawCircle(Brush.radialGradient(listOf(Orange.copy(alpha = .56f), Color.Transparent), Offset(size.width / 2, size.height / 2), radius), radius)
                     }
                 }
-                LpIcon(LpGlyph.HeartPulse, Modifier.size(67.dp), tint = accentInk())
+                ArtworkIcon(LpGlyph.HeartPulse, Modifier.size(79.dp), accentInk())
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Health Score", color = scenicText(), style = LifePlus.type.control, fontWeight = FontWeight.SemiBold)

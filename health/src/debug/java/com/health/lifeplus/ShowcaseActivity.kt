@@ -29,7 +29,7 @@ class ShowcaseActivity : ComponentActivity() {
             setContent {
                 val (page, token) = selected.value
                 key(page, token) {
-                    HealthApp(store, page, day, ::updateBars) { displayed ->
+                    HealthApp(store, page, day, LocalTime.of(10, 24), ::updateBars) { displayed ->
                         android.util.Log.i("LifePlusShowcase", "Rendered ${displayed.name} $token")
                     }
                 }

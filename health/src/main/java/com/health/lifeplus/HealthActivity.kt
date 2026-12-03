@@ -6,7 +6,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -31,6 +30,8 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.haze
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -65,6 +66,7 @@ internal fun HealthApp(
     store: HealthStore,
     initialPage: Page = Page.Today,
     fixedDate: LocalDate? = null,
+    previewTime: LocalTime? = null,
     updateSystemBars: (Boolean) -> Unit,
     onRenderReady: ((Page) -> Unit)? = null,
 ) {
@@ -74,6 +76,7 @@ internal fun HealthApp(
     var detailReturn by rememberSaveable { mutableStateOf(Page.Today.name) }
     var settingsReturn by rememberSaveable { mutableStateOf(Page.Today.name) }
     val page = Page.valueOf(route)
+    var editingAccent by remember { mutableStateOf<Color?>(null) }
     var currentDate by remember { mutableStateOf(LocalDate.now()) }
     val today = fixedDate ?: currentDate
     var selectedDay by rememberSaveable { mutableStateOf<String?>(null) }
@@ -203,6 +206,7 @@ internal fun HealthApp(
 
     fun editCounter(counter: Counter) {
         editHabit = counter.habit.name
+        editingAccent = counterColors[counter.color]
         navigate(Page.Edit)
     }
 
@@ -237,64 +241,66 @@ internal fun HealthApp(
     LifePlusTheme(appearance) {
         val dark = LifePlus.colors.dark
         SideEffect { updateSystemBars(dark) }
-        val backdrop = when (page) {
-            Page.Today, Page.Statistics -> Scenic.Sunset
-            Page.Insights -> Scenic.Insights
-            Page.Sleep -> Scenic.Sleep
-            else -> null
-        }
+        val haze = remember { HazeState() }
+        val accent = if (page == Page.Edit) {
+            editingAccent ?: counterColors[counters.first { it.habit.name == editHabit }.color]
+        } else Gold
+        val atmosphere = if (atmosphereEnabled()) Atmosphere(page, accent, haze) else null
         val showNav = page in listOf(Page.Today, Page.Statistics, Page.Insights, Page.Sleep)
         val active = if (page == Page.Sleep) Page.Today else page
-        Box(Modifier.fillMaxSize()) {
-            SunsetBackground(backdrop, Modifier.matchParentSize())
-            Scaffold(
-                Modifier.fillMaxSize().safeDrawingPadding(),
-                containerColor = Color.Transparent,
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                bottomBar = {
-                    if (showNav) SunsetNav(active, ::navigate, { quickAdd = true })
-                },
-                snackbarHost = { SnackbarHost(snackbar) },
-            ) { padding ->
-                holder.SaveableStateProvider(route) {
-                    Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-                        Column(
-                            Modifier.widthIn(max = 720.dp).fillMaxWidth().fillMaxHeight()
-                                .verticalScroll(rememberScrollState()).padding(horizontal = 13.dp)
-                                .padding(bottom = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            when (page) {
-                                Page.Today -> Dashboard(
-                                    day, today, tracked, dayEntries, loading, !busy,
-                                    showSettings = { navigate(Page.Widgets) },
-                                    chooseDate = { datePicker = true },
-                                    stepDate = { selectedDay = day.plusDays(it).coerceIn(LocalDate.of(1900, 1, 1), today).toString() },
-                                    onCounter = { if (it.habit == Habit.Sleep) openSleep() else editCounter(it) },
-                                    change = ::change,
-                                    editLog = { openLog(it.habit, it.id) },
-                                    manage = { navigate(Page.Items) },
-                                )
-                                Page.Statistics -> Statistics(allEntries, today, counters, loading)
-                                Page.Insights -> Insights(allEntries, day, tracked, loading, ::navigate,
-                                    onHabit = { habit -> if (habit == Habit.Sleep) openSleep() else openLog(habit) })
-                                Page.Sleep -> SleepScreen(
-                                    allEntries, day, today, counters.first { it.habit == Habit.Sleep }, loading, busy, sleepId, ::back,
-                                    onSave = { entry, onSaved -> mutate("Sleep saved", onSuccess = onSaved) { store.save(entry); null } },
-                                )
-                                Page.Edit -> CounterEditor(
-                                    counters.first { it.habit.name == editHabit }, ::back,
-                                    save = { store.saveCounter(it); refresh(); back() },
-                                )
-                                Page.Widgets -> WidgetSettings(store, revision, counters, dayEntries, day, appearance, ::back, ::refresh,
-                                    openItems = { navigate(Page.Items) }, openReminders = { navigate(Page.Reminders) })
-                                Page.Items -> {
-                                    ScreenHeader("Manage items", back = ::back)
-                                    ItemsScreen(store, revision, ::refresh, ::editCounter)
-                                }
-                                Page.Reminders -> {
-                                    ScreenHeader("Smart reminders", back = ::back)
-                                    RemindersScreen(store, revision, ::refresh)
+        CompositionLocalProvider(LocalAtmosphere provides atmosphere) {
+            Box(Modifier.fillMaxSize()) {
+                SunsetBackground(Modifier.matchParentSize().then(if (atmosphere != null) Modifier.haze(haze) else Modifier))
+                Scaffold(
+                    Modifier.fillMaxSize().safeDrawingPadding(),
+                    containerColor = Color.Transparent,
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                    bottomBar = {
+                        if (showNav) SunsetNav(active, ::navigate, { quickAdd = true })
+                    },
+                    snackbarHost = { SnackbarHost(snackbar) },
+                ) { padding ->
+                    holder.SaveableStateProvider(route) {
+                        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+                            Column(
+                                Modifier.widthIn(max = 720.dp).fillMaxWidth().fillMaxHeight()
+                                    .verticalScroll(rememberScrollState()).padding(horizontal = 13.dp)
+                                    .padding(bottom = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                when (page) {
+                                    Page.Today -> Dashboard(
+                                        day, today, tracked, dayEntries, loading, !busy,
+                                        showSettings = { navigate(Page.Widgets) },
+                                        chooseDate = { datePicker = true },
+                                        stepDate = { selectedDay = day.plusDays(it).coerceIn(LocalDate.of(1900, 1, 1), today).toString() },
+                                        onCounter = { if (it.habit == Habit.Sleep) openSleep() else editCounter(it) },
+                                        change = ::change,
+                                        editLog = { openLog(it.habit, it.id) },
+                                        manage = { navigate(Page.Items) },
+                                    )
+                                    Page.Statistics -> Statistics(allEntries, today, counters, loading)
+                                    Page.Insights -> Insights(allEntries, day, tracked, loading, ::navigate,
+                                        onHabit = { habit -> if (habit == Habit.Sleep) openSleep() else openLog(habit) })
+                                    Page.Sleep -> SleepScreen(
+                                        allEntries, day, today, counters.first { it.habit == Habit.Sleep }, loading, busy, sleepId, ::back,
+                                        onSave = { entry, onSaved -> mutate("Sleep saved", onSuccess = onSaved) { store.save(entry); null } },
+                                    )
+                                    Page.Edit -> CounterEditor(
+                                        counters.first { it.habit.name == editHabit }, ::back,
+                                        save = { store.saveCounter(it); refresh(); back() },
+                                        onAccentChanged = { editingAccent = it },
+                                    )
+                                    Page.Widgets -> WidgetSettings(store, revision, counters, allEntries.filter { it.date == today }, today, previewTime, appearance, ::back, ::refresh,
+                                        openItems = { navigate(Page.Items) }, openReminders = { navigate(Page.Reminders) })
+                                    Page.Items -> {
+                                        ScreenHeader("Manage items", back = ::back)
+                                        ItemsScreen(store, revision, ::refresh, ::editCounter)
+                                    }
+                                    Page.Reminders -> {
+                                        ScreenHeader("Smart reminders", back = ::back)
+                                        RemindersScreen(store, revision, ::refresh)
+                                    }
                                 }
                             }
                         }
@@ -302,7 +308,6 @@ internal fun HealthApp(
                 }
             }
         }
-
         if (datePicker) LpDatePicker(day, { selectedDay = it.toString(); datePicker = false }, { datePicker = false },
             bounds = LocalDate.of(1900, 1, 1)..today)
 
@@ -333,6 +338,11 @@ private fun SunsetNav(active: Page, navigate: (Page) -> Unit, quickAdd: () -> Un
     val shape = RoundedCornerShape(topStart = 23.dp, topEnd = 23.dp)
     val c = LifePlus.colors
     val dark = c.dark && !c.high
+    val navGlow = when (LocalAtmosphere.current?.page) {
+        Page.Sleep -> Color(0xFF6E5BB1)
+        Page.Insights -> Color(0xFF756039)
+        else -> Color(0xFF8E5636)
+    }
     val destinations = listOf(
         Triple(Page.Today, "Today", LpGlyph.Home),
         Triple(Page.Statistics, "Stats", LpGlyph.Analytics),
@@ -340,9 +350,7 @@ private fun SunsetNav(active: Page, navigate: (Page) -> Unit, quickAdd: () -> Un
         Triple(Page.Widgets, "Me", LpGlyph.Person),
     )
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 61.dp).clip(shape)
-            .background(if (dark) Color(0xFF433336) else c.palette.raised)
-            .border(1.dp, c.palette.outlineSoft, shape).padding(horizontal = 7.dp).selectableGroup(),
+        Modifier.fillMaxWidth().heightIn(min = 61.dp).frostedGlass(shape).padding(horizontal = 7.dp).selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         destinations.forEachIndexed { index, (page, label, icon) ->
@@ -356,7 +364,7 @@ private fun SunsetNav(active: Page, navigate: (Page) -> Unit, quickAdd: () -> Un
             Column(
                 Modifier.weight(1f).heightIn(min = 56.dp).clip(shape)
                     .selectable(chosen, role = Role.Tab) { navigate(page) }
-                    .then(if (chosen && dark) Modifier.background(Brush.verticalGradient(listOf(Color(0xFF714A33), Color.Transparent))) else Modifier)
+                    .then(if (chosen && dark) Modifier.background(Brush.verticalGradient(listOf(navGlow.copy(alpha = .73f), Color.Transparent))) else Modifier)
                     .padding(vertical = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,

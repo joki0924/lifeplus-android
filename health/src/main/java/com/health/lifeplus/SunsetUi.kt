@@ -20,7 +20,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -51,65 +50,16 @@ internal fun accentInk(color: Color = Gold) = if (LifePlus.colors.dark && !LifeP
 internal fun scenicMuted() = if (LifePlus.colors.dark && !LifePlus.colors.high) Color(0xFFEEDCD5) else LifePlus.colors.muted
 
 @Composable
-internal fun SunsetBackground(scene: Scenic?, modifier: Modifier = Modifier) {
-    val c = LifePlus.colors
-    if (c.high || !c.dark || LifePlus.appearance.presetId != LpPreset.Sunset) {
-        Box(modifier.background(c.palette.canvas))
-        return
-    }
-    val top = if (scene == Scenic.Sleep) Color(0xFF252943) else Color(0xFF353248)
-    val body = Color(0xFF322527)
-    val foot = Color(0xFF33251F)
-    Box(modifier.background(Brush.verticalGradient(0f to top, .43f to body, .78f to Color(0xFF3A2C25), 1f to foot))) {
-        if (scene != null) {
-            val height = when (scene) {
-                Scenic.Sunset -> 194.dp
-                Scenic.Insights -> 184.dp
-                Scenic.Sleep -> 212.dp
-            }
-            Box(Modifier.fillMaxWidth().height(height)) {
-                Image(
-                    painterResource(scene.drawable), null, Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                    alignment = if (scene == Scenic.Sleep) Alignment.CenterStart else Alignment.Center,
-                )
-                Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-                    0f to top.copy(alpha = .89f),
-                    .25f to top.copy(alpha = .42f),
-                    .60f to Color(0x2023181D),
-                    1f to body,
-                )))
-                if (scene == Scenic.Insights) {
-                    Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
-                        listOf(Color(0x9A352A35), Color.Transparent),
-                    )))
-                }
-            }
-        }
-    }
-}
-
-@Composable
 internal fun GlassSurface(
     modifier: Modifier = Modifier,
     bright: Boolean = false,
     padding: PaddingValues = PaddingValues(12.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val c = LifePlus.colors
-    val custom = c.dark && !c.high && LifePlus.appearance.presetId == LpPreset.Sunset
     val shape = RoundedCornerShape(20.dp)
-    val fill = if (custom) Brush.linearGradient(
-        if (bright) listOf(Color(0xFF6C4C42), Color(0xFF4B3C46), Color(0xFF4B3632))
-        else listOf(Color(0xFF50434C), Color(0xFF44383A), Color(0xFF473831)),
-    ) else Brush.verticalGradient(listOf(c.palette.raised, c.palette.raised))
-    val border = if (custom) Brush.linearGradient(listOf(
-        Color(0xFF997E79), Color(0xFF635354), Color(0xFF795F50),
-    )) else Brush.verticalGradient(listOf(c.outline, c.outline))
     Column(
-        modifier.then(if (c.high) Modifier else Modifier.shadow(3.dp, shape))
-            .clip(shape).background(fill).border(if (c.high) 2.dp else 1.dp, border, shape)
-            .padding(padding),
+        modifier.then(if (LifePlus.colors.high) Modifier else Modifier.shadow(3.dp, shape))
+            .frostedGlass(shape, bright).padding(padding),
         content = content,
     )
 }
@@ -125,7 +75,7 @@ internal fun ScreenHeader(
         if (back != null) {
             GlassIcon(LpGlyph.ChevronStart, "Back", back, plain = true)
         } else if (icon != null) {
-            LpIcon(icon, Modifier.size(if (icon == LpGlyph.Sprout) 42.dp else 34.dp), tint = tint)
+            ArtworkIcon(icon, Modifier.size(if (icon == LpGlyph.Sprout) 48.dp else 38.dp), tint)
             Spacer(Modifier.width(11.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -173,6 +123,11 @@ internal fun GlassIcon(
 @Composable
 internal fun CounterBadge(counter: Counter, modifier: Modifier = Modifier, size: Int = 42) {
     val colors = LifePlus.colors
+    val image = counter.icon.artwork()
+    if (!colors.high && image != null) {
+        Image(painterResource(image), null, modifier.size(size.dp))
+        return
+    }
     val color = if (colors.high) colors.palette.action else counterColors[counter.color]
     val high = colors.high
     val warmText = Color(0xFFFFF6EF)
@@ -194,8 +149,7 @@ internal fun SunsetTabs(values: List<String>, index: Int, select: (Int) -> Unit)
     val c = LifePlus.colors
     val shape = RoundedCornerShape(50)
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(c.palette.raised)
-            .border(1.dp, c.palette.outlineSoft, shape).selectableGroup(),
+        Modifier.fillMaxWidth().frostedGlass(shape).selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         values.forEachIndexed { position, label ->
@@ -219,7 +173,31 @@ internal fun SunsetTabs(values: List<String>, index: Int, select: (Int) -> Unit)
 @Composable
 internal fun SectionLabel(title: String, icon: LpGlyph, modifier: Modifier = Modifier) {
     Row(modifier.semantics { heading() }, horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-        LpIcon(icon, Modifier.size(17.dp), tint = accentInk())
+        ArtworkIcon(icon, Modifier.size(if (icon == LpGlyph.Sparkle) 22.dp else 17.dp), accentInk())
         Text(title, color = scenicText(), style = LifePlus.type.control, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@DrawableRes
+private fun LpGlyph.artwork(): Int? = when (this) {
+    LpGlyph.Hydration -> R.drawable.ic_habit_water
+    LpGlyph.Cup -> R.drawable.ic_habit_coffee
+    LpGlyph.Smoking -> R.drawable.ic_habit_cigarettes
+    LpGlyph.Movement -> R.drawable.ic_habit_steps
+    LpGlyph.Sleep -> R.drawable.ic_habit_sleep
+    LpGlyph.Diary -> R.drawable.ic_habit_reading
+    LpGlyph.HeartPulse -> R.drawable.ic_health_score_heart
+    LpGlyph.Sprout -> R.drawable.ic_brand_sprout
+    LpGlyph.Sparkle -> R.drawable.ic_insights_sparkle
+    else -> null
+}
+
+@Composable
+internal fun ArtworkIcon(icon: LpGlyph, modifier: Modifier, tint: Color = accentInk()) {
+    val image = icon.artwork()
+    if (image != null && !LifePlus.colors.high) {
+        Image(painterResource(image), null, modifier)
+    } else {
+        LpIcon(icon, modifier, tint = tint)
     }
 }

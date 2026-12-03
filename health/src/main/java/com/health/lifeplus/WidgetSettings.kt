@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.health.lifeplus.core.designsystem.*
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlinx.coroutines.delay
 
 internal enum class WidgetStyle(val label: String, val drawable: Int) {
     Glass("Glass", R.drawable.widget_background), Soft("Soft", R.drawable.widget_soft), Solid("Solid", R.drawable.widget_solid)
@@ -49,7 +50,7 @@ internal fun HealthStore.widgetConfig(): WidgetConfig = WidgetConfig(
 @Composable
 internal fun WidgetSettings(
     store: HealthStore, revision: Int, counters: List<Counter>, entries: List<HealthEntry>, day: LocalDate,
-    appearance: AppearancePreferences, back: () -> Unit, refresh: () -> Unit, openItems: () -> Unit, openReminders: () -> Unit,
+    previewTime: LocalTime?, appearance: AppearancePreferences, back: () -> Unit, refresh: () -> Unit, openItems: () -> Unit, openReminders: () -> Unit,
 ) {
     val prefs = store.preferences
     val context = LocalContext.current
@@ -61,6 +62,17 @@ internal fun WidgetSettings(
     var pinState by rememberSaveable { mutableStateOf("") }
     val eligible = counters.filter { store.tracked(it.habit) && it.inWidget }
     val shown = eligible.take(3)
+    fun currentClock() = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date())
+    var liveClock by remember { mutableStateOf(currentClock()) }
+    LaunchedEffect(context, previewTime) {
+        if (previewTime == null) {
+            while (true) {
+                liveClock = currentClock()
+                delay(60_000 - System.currentTimeMillis() % 60_000)
+            }
+        }
+    }
+    val clockLabel = previewTime?.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) ?: liveClock
 
     fun set(key: String, value: Boolean) {
         prefs.edit().putBoolean(key, value).apply()
@@ -82,20 +94,20 @@ internal fun WidgetSettings(
         SectionLabel("Widget Preview", LpGlyph.Widgets, Modifier.weight(1f))
         GlassIcon(LpGlyph.Info, "About widget preview", { moreInfo = true }, plain = true, size = 24)
     }
-    WidgetPreview(config, shown, entries, day, Modifier.fillMaxWidth().padding(horizontal = 11.dp))
+    WidgetPreview(config, shown, entries, day, clockLabel, Modifier.fillMaxWidth().padding(horizontal = 11.dp))
     Text("Large widget", Modifier.alignInPage(), color = scenicMuted(), style = LifePlus.type.meta)
 
     if (shown.isNotEmpty()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1.8f), horizontalAlignment = Alignment.CenterHorizontally) {
-                WidgetPreview(config.copy(showDate = false), shown.take(1), entries, day, Modifier.fillMaxWidth())
+                WidgetPreview(config.copy(showDate = false), shown.take(1), entries, day, clockLabel, Modifier.fillMaxWidth().heightIn(min = 64.dp))
                 Text("Medium widget", Modifier.padding(top = 4.dp), color = scenicMuted(), style = LifePlus.type.meta)
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 val counter = shown.first()
-                GlassSurface(Modifier.fillMaxWidth(), padding = PaddingValues(5.dp)) {
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                GlassSurface(Modifier.fillMaxWidth().heightIn(min = 64.dp), padding = PaddingValues(5.dp)) {
+                    Column(Modifier.fillMaxWidth().heightIn(min = 54.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
                         CounterBadge(counter, size = 34)
                         Text(if (config.private) "Open app" else entries.valueFor(counter),
                             color = scenicText(), style = LifePlus.type.meta)
@@ -164,7 +176,7 @@ private fun widgetBrush(style: WidgetStyle): Brush {
     val c = LifePlus.colors
     return if (!c.dark || c.high) Brush.verticalGradient(listOf(c.palette.raised, c.palette.raised))
     else Brush.verticalGradient(when (style) {
-        WidgetStyle.Glass -> listOf(Color(0xFF905A46), Color(0xFF503834), Color(0xFF3E3032))
+        WidgetStyle.Glass -> listOf(Color(0x7DB47761), Color(0x4E74494E), Color(0x66463646))
         WidgetStyle.Soft -> listOf(Color(0xFF7B615C), Color(0xFF5C4444))
         WidgetStyle.Solid -> listOf(Color(0xFF4C444C), Color(0xFF4C444C))
     })
@@ -172,11 +184,14 @@ private fun widgetBrush(style: WidgetStyle): Brush {
 
 @Composable
 private fun WidgetPreview(
-    config: WidgetConfig, counters: List<Counter>, entries: List<HealthEntry>, day: LocalDate, modifier: Modifier = Modifier,
+    config: WidgetConfig, counters: List<Counter>, entries: List<HealthEntry>, day: LocalDate,
+    clockLabel: String, modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(17.dp)
     val c = LifePlus.colors
-    Column(modifier.clip(shape).background(widgetBrush(config.style)).border(1.dp, c.outline, shape)) {
+    val background = if (config.style == WidgetStyle.Glass) Modifier.frostedGlass(shape, bright = true)
+        else Modifier.clip(shape).background(widgetBrush(config.style)).border(1.dp, c.outline, shape)
+    Column(modifier.then(background), verticalArrangement = Arrangement.Center) {
         if (config.showDate) {
             Box(Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 if (!c.high && c.dark && config.style == WidgetStyle.Glass) {
@@ -188,12 +203,12 @@ private fun WidgetPreview(
                 }
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 9.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    LpIcon(LpGlyph.Sprout, Modifier.size(24.dp), tint = accentInk(Gold))
+                    ArtworkIcon(LpGlyph.Sprout, Modifier.size(30.dp), accentInk(Gold))
                     Column(Modifier.weight(1f)) {
                         Text("Today", color = scenicText(), style = LifePlus.type.control, fontWeight = FontWeight.SemiBold)
                         Text(day.format(java.time.format.DateTimeFormatter.ofPattern("MMM d, EEE")), color = scenicText(), style = LifePlus.type.meta)
                     }
-                    Text(LocalTime.now().displayTime(), color = scenicText(), style = LifePlus.type.control)
+                    Text(clockLabel, color = scenicText(), style = LifePlus.type.control)
                 }
             }
         }

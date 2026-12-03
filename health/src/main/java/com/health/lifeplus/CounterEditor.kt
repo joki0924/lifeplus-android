@@ -30,7 +30,9 @@ import com.health.lifeplus.core.designsystem.*
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CounterEditor(original: Counter, onBack: () -> Unit, save: (Counter) -> Unit) {
+internal fun CounterEditor(
+    original: Counter, onBack: () -> Unit, save: (Counter) -> Unit, onAccentChanged: (Color) -> Unit,
+) {
     var name by rememberSaveable(original.habit) { mutableStateOf(original.title) }
     var icon by rememberSaveable(original.habit) { mutableStateOf(original.icon.name) }
     var goal by rememberSaveable(original.habit) { mutableIntStateOf(original.goal) }
@@ -53,6 +55,7 @@ internal fun CounterEditor(original: Counter, onBack: () -> Unit, save: (Counter
     fun close() {
         if (dirty) confirm = true else onBack()
     }
+    SideEffect { onAccentChanged(counterColors[color]) }
     BackHandler { close() }
     ScreenHeader("Edit Counter", back = ::close, actionIcon = LpGlyph.Check, actionLabel = "Save counter", enabled = allowSave,
         onAction = { if (allowSave) save(counter) })
@@ -91,7 +94,7 @@ internal fun CounterEditor(original: Counter, onBack: () -> Unit, save: (Counter
         visibleIcons.forEach { choice ->
             OptionTile(choice.name == icon, names[choice] ?: choice.name, {
                 if (choice == LpGlyph.More) choices = "icon" else icon = choice.name
-            }) { LpIcon(choice, Modifier.size(24.dp), tint = accentInk()) }
+            }) { ArtworkIcon(choice, Modifier.size(26.dp), accentInk()) }
         }
     }
     EditorLine(if (original.habit.upperLimit) "Limit (per day)" else "Goal (per day)") {
@@ -107,8 +110,15 @@ internal fun CounterEditor(original: Counter, onBack: () -> Unit, save: (Counter
         }
     }
     EditorLine("Unit") {
-        LpButton(unitLabel(unit), { choices = "unit" }, Modifier.fillMaxWidth(), variant = LpButtonVariant.Tonal,
-            icon = LpGlyph.ChevronEnd, size = LpSize.Compact)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).frostedGlass(RoundedCornerShape(18.dp))
+                .clickable(role = Role.Button, onClickLabel = "Choose unit") { choices = "unit" }
+                .padding(horizontal = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(unitLabel(unit), Modifier.weight(1f), color = scenicText(), style = LifePlus.type.control)
+            LpIcon(LpGlyph.ChevronDown, Modifier.size(18.dp), tint = scenicMuted())
+        }
     }
     Text("Color", color = scenicText(), style = LifePlus.type.control)
     FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -158,7 +168,7 @@ internal fun CounterEditor(original: Counter, onBack: () -> Unit, save: (Counter
                     listOf(LpGlyph.Diary, LpGlyph.Dumbbell, LpGlyph.Meals, LpGlyph.Gamepad, LpGlyph.Star, LpGlyph.Sun,
                         LpGlyph.Sleep, LpGlyph.Cup, LpGlyph.Hydration, LpGlyph.Movement).forEach { option ->
                         OptionTile(icon == option.name, option.name, { icon = option.name; choices = "" }) {
-                            LpIcon(option, Modifier.size(25.dp), tint = accentInk())
+                            ArtworkIcon(option, Modifier.size(26.dp), accentInk())
                         }
                     }
                 }
