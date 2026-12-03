@@ -11,9 +11,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -124,15 +122,21 @@ internal fun WidgetSettings(
             val selected = config.style == style
             val shape = RoundedCornerShape(14.dp)
             Column(
-                Modifier.weight(1f).heightIn(min = 60.dp).clip(shape).selectable(selected, role = Role.RadioButton) {
+                Modifier.weight(1f).heightIn(min = 60.dp).selectable(selected, role = Role.RadioButton) {
                     prefs.edit().putString("widget_style", style.name).apply()
                     refresh()
                 }.padding(4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Box(Modifier.fillMaxWidth().height(36.dp).clip(shape).background(widgetBrush(style))
-                    .border(if (selected) 2.dp else 1.dp, if (selected) accentInk() else LifePlus.colors.outline, shape))
+                val tint = when (style) {
+                    WidgetStyle.Glass -> if (selected) Orange else Color(0xFFC1765F)
+                    WidgetStyle.Soft -> Color(0xFFAD8279)
+                    WidgetStyle.Solid -> Color(0xFF81788D)
+                }
+                Box(Modifier.fillMaxWidth().height(36.dp)
+                    .lpGloss(shape, if (selected) LpGlassFinish.Amber else LpGlassFinish.Color,
+                        accent = tint, glow = if (selected) .82f else .08f))
                 Text(style.label, style = LifePlus.type.meta, color = scenicText())
             }
         }
@@ -156,7 +160,7 @@ internal fun WidgetSettings(
     if (moreInfo) AlertDialog(
         onDismissRequest = { moreInfo = false }, title = { Text("About widget preview") },
         text = { Text("Widget content depends on available launcher space. Hide counters to show only safe information. Change which counters appear from Edit Counter.") },
-        confirmButton = { TextButton(onClick = { moreInfo = false }) { Text("Done") } },
+        confirmButton = { GlassTextButton(onClick = { moreInfo = false }) { Text("Done") } },
     )
 }
 
@@ -167,7 +171,7 @@ private fun WidgetToggle(label: String, checked: Boolean, onChecked: (Boolean) -
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), color = scenicText(), style = LifePlus.type.control)
-        Switch(checked, onChecked, Modifier.semantics { contentDescription = label })
+        LpGlassSwitch(checked, onChecked, Modifier.semantics { contentDescription = label })
     }
 }
 
@@ -237,11 +241,12 @@ private fun List<HealthEntry>.valueFor(counter: Counter): String =
 
 @Composable
 private fun PreviewAction(icon: LpGlyph) {
-    val shape = RoundedCornerShape(50)
-    Box(Modifier.size(27.dp).clip(shape).background(
-        if (icon == LpGlyph.Add && LifePlus.colors.dark && !LifePlus.colors.high) Color(0xFFB77750)
-        else LifePlus.colors.palette.tint,
-    ).border(1.dp, LifePlus.colors.outline, shape), contentAlignment = Alignment.Center) {
+    val add = icon == LpGlyph.Add
+    Box(
+        Modifier.size(27.dp).lpGloss(RoundedCornerShape(50),
+            if (add) LpGlassFinish.Amber else LpGlassFinish.Smoke, accent = Orange, glow = if (add) .65f else .10f),
+        contentAlignment = Alignment.Center,
+    ) {
         LpIcon(icon, Modifier.size(15.dp), tint = scenicText())
     }
 }

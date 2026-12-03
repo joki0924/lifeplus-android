@@ -6,13 +6,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -93,25 +98,20 @@ internal fun GlassIcon(
     hot: Boolean = false, plain: Boolean = false, enabled: Boolean = true, size: Int = 33,
 ) {
     val colors = LifePlus.colors
-    val styled = colors.dark && !colors.high
-    val fill = when {
-        !styled -> listOf(colors.palette.tint, colors.palette.raised)
-        hot -> listOf(Color(0xFFFFBD82), Color(0xFFCA713E), Color(0xFF8F4D34))
-        else -> listOf(Color(0xFF6A585C), Color(0xFF544146))
-    }
-    val rim = if (styled && hot) Color(0xFFFFC991) else if (styled) Color(0xFF9E7E75) else colors.outline
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val finish = if (hot) LpGlassFinish.Amber else LpGlassFinish.Smoke
+    val faceSize = if (plain) minOf(size, 28) else size
     Box(
-        modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .clickable(source, ripple(bounded = false), enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(size.dp).then(
-                if (!plain) Modifier.then(if (hot && enabled && styled) Modifier.shadow(5.dp, CircleShape, spotColor = Orange) else Modifier)
-                    .clip(CircleShape).background(Brush.linearGradient(fill)).border(1.dp, rim, CircleShape)
-                else Modifier,
-            ),
+            Modifier.size(faceSize.dp).lpGloss(CircleShape, finish, accent = Orange,
+                glow = when { size >= 46 -> 1f; hot -> .70f; plain -> 0f; else -> .19f },
+                enabled = enabled, pressed = pressed),
             contentAlignment = Alignment.Center,
         ) {
             LpIcon(icon, Modifier.size(if (size >= 46) 27.dp else 19.dp),
@@ -149,23 +149,52 @@ internal fun SunsetTabs(values: List<String>, index: Int, select: (Int) -> Unit)
     val c = LifePlus.colors
     val shape = RoundedCornerShape(50)
     Row(
-        Modifier.fillMaxWidth().frostedGlass(shape).selectableGroup(),
+        Modifier.fillMaxWidth().frostedGlass(shape)
+            .background(if (c.dark && !c.high) Color(0x55201724) else Color.Transparent, shape)
+            .padding(horizontal = 3.dp).selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         values.forEachIndexed { position, label ->
             val active = index == position
-            val brush = if (active && c.dark && !c.high) Brush.verticalGradient(listOf(Color(0xFFFFD89E), Color(0xFFEFA35D)))
-            else if (active) Brush.verticalGradient(listOf(c.palette.tint, c.palette.tint)) else null
+            val source = remember { MutableInteractionSource() }
+            val pressed by source.collectIsPressedAsState()
             Box(
-                Modifier.weight(1f).heightIn(min = 48.dp).clip(shape)
-                    .selectable(active, role = Role.Tab, onClick = { select(position) })
-                    .then(if (brush != null) Modifier.background(brush) else Modifier),
+                Modifier.weight(1f).heightIn(min = 48.dp)
+                    .selectable(active, source, ripple(bounded = false), role = Role.Tab) { select(position) },
                 contentAlignment = Alignment.Center,
             ) {
+                if (active || pressed) Box(Modifier.matchParentSize().padding(horizontal = 1.dp, vertical = 3.dp)
+                    .lpGloss(shape, if (active) LpGlassFinish.Honey else LpGlassFinish.Smoke,
+                        glow = if (active) .67f else 0f, pressed = pressed))
                 Text(label, Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
                     style = LifePlus.type.meta, color = if (active && c.dark && !c.high) DarkInk else scenicText(),
                     textAlign = TextAlign.Center, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
             }
+        }
+    }
+}
+
+@Composable
+internal fun GlassTextButton(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val c = LifePlus.colors
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val ink = if (enabled) c.palette.action else c.disabledFg
+    Row(
+        Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp)
+            .clickable(source, ripple(bounded = false), enabled, role = Role.Button, onClick = onClick)
+            .padding(vertical = 5.dp, horizontal = 2.dp)
+            .lpGloss(RoundedCornerShape(50), pressed = pressed, enabled = enabled)
+            .padding(horizontal = 13.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides ink) {
+            content()
         }
     }
 }

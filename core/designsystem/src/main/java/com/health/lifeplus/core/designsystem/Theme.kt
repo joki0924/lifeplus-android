@@ -264,6 +264,7 @@ object LifePlus {
 fun LifePlusTheme(
     appearance: AppearancePreferences,
     modifier: Modifier = Modifier,
+    glossyControls: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -286,6 +287,7 @@ fun LifePlusTheme(
         surfaceContainerHigh = p.input, surfaceContainerHighest = p.tint,
     )
     CompositionLocalProvider(
+        LocalLpGloss provides glossyControls,
         LocalColors provides colors, LocalType provides type, LocalAppearance provides appearance,
         LocalMotion provides remember(appearance.reduceMotion) { LpMotion(appearance.reduceMotion) },
         LocalElevation provides remember(colors) { LpElevation(colors) },

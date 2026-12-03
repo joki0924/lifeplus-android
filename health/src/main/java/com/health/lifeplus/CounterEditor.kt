@@ -1,8 +1,6 @@
 package com.health.lifeplus
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -15,11 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -111,7 +105,7 @@ internal fun CounterEditor(
     }
     EditorLine("Unit") {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).frostedGlass(RoundedCornerShape(18.dp))
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).lpGloss(RoundedCornerShape(18.dp))
                 .clickable(role = Role.Button, onClickLabel = "Choose unit") { choices = "unit" }
                 .padding(horizontal = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -124,14 +118,12 @@ internal fun CounterEditor(
     FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         counterColors.forEachIndexed { i, tint ->
             Box(
-                Modifier.size(48.dp).clip(CircleShape).selectable(i == color, role = Role.RadioButton) { color = i }
+                Modifier.size(48.dp).selectable(i == color, role = Role.RadioButton) { color = i }
                     .semantics { contentDescription = counterColorNames[i] },
                 contentAlignment = Alignment.Center,
             ) {
-                val fill = if (LifePlus.colors.high) LifePlus.colors.palette.raised else tint
-                Box(Modifier.size(36.dp).clip(CircleShape)
-                    .background(Brush.verticalGradient(listOf(fill, lerp(fill, Color(0xFF29202B), .30f))))
-                    .border(if (i == color) 2.dp else 1.dp, if (i == color) accentInk() else LifePlus.colors.outline, CircleShape),
+                Box(Modifier.size(36.dp).lpGloss(CircleShape, LpGlassFinish.Color, tint,
+                    glow = if (i == color) .86f else .29f),
                     contentAlignment = Alignment.Center) {
                     if (i == color) LpIcon(LpGlyph.Check, Modifier.size(19.dp), tint = scenicText())
                 }
@@ -145,7 +137,7 @@ internal fun CounterEditor(
                 Text("Show in Home Widget", color = scenicText(), style = LifePlus.type.control, fontWeight = FontWeight.SemiBold)
                 Text("Display this counter in the widget.", color = scenicMuted(), style = LifePlus.type.meta)
             }
-            Switch(inWidget, { inWidget = it }, Modifier.semantics { contentDescription = "Show in Home Widget" })
+            LpGlassSwitch(inWidget, { inWidget = it }, Modifier.semantics { contentDescription = "Show in Home Widget" })
         }
     }
 
@@ -155,11 +147,11 @@ internal fun CounterEditor(
             text = {
                 Column {
                     counterUnits(original.habit).forEach { option ->
-                        TextButton(onClick = { unit = option; choices = "" }) { Text(unitLabel(option)) }
+                        GlassTextButton(onClick = { unit = option; choices = "" }) { Text(unitLabel(option)) }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { choices = "" }) { Text("Close") } },
+            confirmButton = { GlassTextButton(onClick = { choices = "" }) { Text("Close") } },
         )
         "icon" -> AlertDialog(
             onDismissRequest = { choices = "" }, title = { Text("Counter icon") },
@@ -173,7 +165,7 @@ internal fun CounterEditor(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { choices = "" }) { Text("Close") } },
+            confirmButton = { GlassTextButton(onClick = { choices = "" }) { Text("Close") } },
         )
         "goal" -> {
             val factor = when {
@@ -192,15 +184,15 @@ internal fun CounterEditor(
                         singleLine = true, label = { Text(unitLabel(unit)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 },
-                confirmButton = { TextButton(enabled = amount != null, onClick = { goal = requireNotNull(amount); choices = "" }) { Text("Apply") } },
-                dismissButton = { TextButton(onClick = { choices = "" }) { Text("Cancel") } },
+                confirmButton = { GlassTextButton(enabled = amount != null, onClick = { goal = requireNotNull(amount); choices = "" }) { Text("Apply") } },
+                dismissButton = { GlassTextButton(onClick = { choices = "" }) { Text("Cancel") } },
             )
         }
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false }, title = { Text("Discard changes?") },
-        confirmButton = { TextButton(onClick = onBack) { Text("Discard changes") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Keep editing") } },
+        confirmButton = { GlassTextButton(onClick = onBack) { Text("Discard changes") } },
+        dismissButton = { GlassTextButton(onClick = { confirm = false }) { Text("Keep editing") } },
     )
 }
 
@@ -224,11 +216,10 @@ private fun EditorLine(label: String, content: @Composable BoxScope.() -> Unit) 
 @Composable
 private fun OptionTile(selected: Boolean, label: String, select: () -> Unit, content: @Composable BoxScope.() -> Unit) {
     val shape = RoundedCornerShape(12.dp)
-    val c = LifePlus.colors
-    val color = if (selected && c.dark && !c.high) Color(0xFF875737) else if (selected) c.palette.tint else c.palette.raised
     Box(
-        Modifier.size(49.dp).then(if (selected && !c.high) Modifier.shadow(5.dp, shape, spotColor = Orange) else Modifier)
-            .clip(shape).background(color).border(if (selected) 2.dp else 1.dp, if (selected) accentInk() else c.palette.outlineSoft, shape)
+        Modifier.size(49.dp)
+            .lpGloss(shape, if (selected) LpGlassFinish.Amber else LpGlassFinish.Smoke, accent = Orange,
+                glow = if (selected) .88f else 0f)
             .selectable(selected, role = Role.RadioButton, onClick = select).semantics { contentDescription = label },
         contentAlignment = Alignment.Center, content = content,
     )

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -108,7 +107,7 @@ internal fun Insights(
         text = {
             Text("An average of your recorded daily goal scores for ${periodLabel(from, day)}. Minimum goals count up to 100% of the target. A day at or below a limit counts as 100%. Above a limit, the score is the limit divided by your recorded total. Days without entries are excluded. This is a log summary, not a medical assessment.")
         },
-        confirmButton = { TextButton(onClick = { explain = false }) { Text("Done") } },
+        confirmButton = { GlassTextButton(onClick = { explain = false }) { Text("Done") } },
     )
 }
 

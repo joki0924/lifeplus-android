@@ -85,14 +85,17 @@ internal fun DateNavigator(label: String, previous: () -> Unit, next: () -> Unit
     GlassSurface(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             GlassIcon(LpGlyph.ChevronStart, "Previous date", previous, plain = true)
-            Row(
-                Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+            val shape = RoundedCornerShape(50)
+            Box(
+                Modifier.weight(1f).heightIn(min = 48.dp).clip(shape)
                     .then(if (select == null) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = "Choose date", onClick = select)),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
+                contentAlignment = Alignment.Center,
             ) {
-                if (select != null) LpIcon(LpGlyph.Calendar, Modifier.size(18.dp), tint = scenicText())
-                Text(label, color = scenicText(), style = LifePlus.type.control, fontWeight = FontWeight.SemiBold)
+                if (select != null) Box(Modifier.matchParentSize().padding(horizontal = 4.dp, vertical = 4.dp).lpGloss(shape))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (select != null) LpIcon(LpGlyph.Calendar, Modifier.size(18.dp), tint = scenicText())
+                    Text(label, color = scenicText(), style = LifePlus.type.control, fontWeight = FontWeight.SemiBold)
+                }
             }
             GlassIcon(LpGlyph.ChevronEnd, "Next date", next, plain = true, enabled = canNext)
         }

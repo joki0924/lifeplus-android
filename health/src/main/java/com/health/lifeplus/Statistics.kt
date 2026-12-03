@@ -7,7 +7,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -208,7 +207,7 @@ internal fun ChartCard(
                 val label = if (selectedDate == null) "${totals.size} of $count days logged" else
                     "${selectedDate.format(shortDate)} · ${totals[selectedDate]?.let(counter::amount) ?: "No entry"}"
                 Text(label, Modifier.weight(1f), style = LifePlus.type.meta, color = scenicMuted())
-                TextButton(onClick = { table = true }) { Text("Data table", style = LifePlus.type.meta) }
+                GlassTextButton(onClick = { table = true }) { Text("Data table", style = LifePlus.type.meta) }
             }
         }
     }
@@ -224,7 +223,7 @@ internal fun ChartCard(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { table = false }) { Text("Done") } },
+        confirmButton = { GlassTextButton(onClick = { table = false }) { Text("Done") } },
     )
 }
 

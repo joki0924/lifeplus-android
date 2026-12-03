@@ -82,11 +82,11 @@ internal fun EntryEditor(
             }
         },
         confirmButton = {
-            TextButton(enabled = !busy && amount != null && date <= today, onClick = {
+            GlassTextButton(enabled = !busy && amount != null && date <= today, onClick = {
                 save(HealthEntry(editorKey, habit, date, time, requireNotNull(amount), note.trim()))
             }) { Text("Save") }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = dismiss) { Text("Cancel") } },
+        dismissButton = { GlassTextButton(enabled = !busy, onClick = dismiss) { Text("Cancel") } },
     )
     when (picker) {
         "date" -> LpDatePicker(date, { dateText = it.toString(); picker = "" }, { picker = "" },
@@ -98,9 +98,9 @@ internal fun EntryEditor(
         title = { Text("Delete this entry?") },
         text = { Text("This entry will be removed from your daily log and analytics.") },
         confirmButton = {
-            TextButton(enabled = !busy, onClick = { confirmDelete = false; delete(entry.id) }) { Text("Delete") }
+            GlassTextButton(enabled = !busy, onClick = { confirmDelete = false; delete(entry.id) }) { Text("Delete") }
         },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Keep entry") } },
+        dismissButton = { GlassTextButton(onClick = { confirmDelete = false }) { Text("Keep entry") } },
     )
 }
 

@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -18,7 +17,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -238,7 +238,7 @@ internal fun HealthApp(
 
     BackHandler(page != Page.Today && page != Page.Edit, onBack = ::back)
 
-    LifePlusTheme(appearance) {
+    LifePlusTheme(appearance, glossyControls = true) {
         val dark = LifePlus.colors.dark
         SideEffect { updateSystemBars(dark) }
         val haze = remember { HazeState() }
@@ -338,11 +338,6 @@ private fun SunsetNav(active: Page, navigate: (Page) -> Unit, quickAdd: () -> Un
     val shape = RoundedCornerShape(topStart = 23.dp, topEnd = 23.dp)
     val c = LifePlus.colors
     val dark = c.dark && !c.high
-    val navGlow = when (LocalAtmosphere.current?.page) {
-        Page.Sleep -> Color(0xFF6E5BB1)
-        Page.Insights -> Color(0xFF756039)
-        else -> Color(0xFF8E5636)
-    }
     val destinations = listOf(
         Triple(Page.Today, "Today", LpGlyph.Home),
         Triple(Page.Statistics, "Stats", LpGlyph.Analytics),
@@ -350,7 +345,16 @@ private fun SunsetNav(active: Page, navigate: (Page) -> Unit, quickAdd: () -> Un
         Triple(Page.Widgets, "Me", LpGlyph.Person),
     )
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 61.dp).frostedGlass(shape).padding(horizontal = 7.dp).selectableGroup(),
+        Modifier.fillMaxWidth().heightIn(min = 61.dp).frostedGlass(shape)
+            .then(if (dark) Modifier.drawWithCache {
+                val center = Offset(size.width * .50f, size.height * .58f)
+                val radius = 79.dp.toPx()
+                val glow = Brush.radialGradient(
+                    0f to Orange.copy(alpha = .60f), .44f to Orange.copy(alpha = .31f),
+                    .72f to Gold.copy(alpha = .11f), 1f to Color.Transparent, center = center, radius = radius,
+                )
+                onDrawBehind { drawCircle(glow, radius, center) }
+            } else Modifier).padding(horizontal = 7.dp).selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         destinations.forEachIndexed { index, (page, label, icon) ->
@@ -361,16 +365,21 @@ private fun SunsetNav(active: Page, navigate: (Page) -> Unit, quickAdd: () -> Un
             }
             val chosen = active == page
             val ink = if (chosen) accentInk() else scenicMuted()
-            Column(
-                Modifier.weight(1f).heightIn(min = 56.dp).clip(shape)
-                    .selectable(chosen, role = Role.Tab) { navigate(page) }
-                    .then(if (chosen && dark) Modifier.background(Brush.verticalGradient(listOf(navGlow.copy(alpha = .73f), Color.Transparent))) else Modifier)
-                    .padding(vertical = 5.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+            Box(
+                Modifier.weight(1f).heightIn(min = 56.dp)
+                    .selectable(chosen, role = Role.Tab) { navigate(page) },
+                contentAlignment = Alignment.Center,
             ) {
-                LpIcon(icon, Modifier.size(21.dp), tint = ink)
-                Text(label, style = LifePlus.type.meta, color = ink)
+                if (chosen) Box(Modifier.matchParentSize().padding(horizontal = 4.dp, vertical = 4.dp)
+                    .lpGloss(RoundedCornerShape(18.dp), LpGlassFinish.Amber, accent = Color(0xFFD98847), glow = .68f))
+                Column(
+                    Modifier.padding(vertical = 5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    LpIcon(icon, Modifier.size(21.dp), tint = if (chosen) scenicText() else ink)
+                    Text(label, style = LifePlus.type.meta, color = if (chosen) scenicText() else ink)
+                }
             }
         }
     }

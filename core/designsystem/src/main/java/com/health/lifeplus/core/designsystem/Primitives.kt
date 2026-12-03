@@ -249,6 +249,18 @@ fun LpButton(
         if (quickPreset && pressed && active && !motion.reduced) .98f else 1f,
         motion.transition(if (pressed) motion.press else motion.release), label = "Quick preset",
     )
+    val glossy = LocalLpGloss.current && c.dark && !c.high
+    val finish = when (variant) {
+        LpButtonVariant.Filled -> LpGlassFinish.Honey
+        LpButtonVariant.Destructive -> LpGlassFinish.Amber
+        else -> LpGlassFinish.Smoke
+    }
+    val surfaceInk = if (glossy && enabled && finish == LpGlassFinish.Honey) Color(0xFF342016) else ink
+    val glassSurface = if (glossy) {
+        Modifier.padding(horizontal = 2.dp, vertical = if (variant == LpButtonVariant.Text) 6.dp else 3.dp)
+            .lpGloss(LpShapes.control, finish, accent = if (variant == LpButtonVariant.Destructive) danger else Color(0xFFFFAD59),
+                glow = if (finish == LpGlassFinish.Honey) .48f else 0f, enabled = enabled, pressed = pressed)
+    } else null
     val index = size.ordinal
     Box(
         modifier.lpFocus(interactions)
@@ -260,18 +272,17 @@ fun LpButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Row(
-            Modifier.matchParentSize().graphicsLayer { scaleX = scale; scaleY = scale }
-                .clip(LpShapes.control).background(fill)
-                .then(if (active && variant != LpButtonVariant.Text && variant != LpButtonVariant.Destructive)
-                    Modifier.lpSurfaceSheen(c, c.palette.arcStart, strength = if (variant == LpButtonVariant.Filled) .38f else .72f)
-                else Modifier)
-                .drawBehind { drawRect(c.text.copy(alpha = layer)) }
-                .then(if (variant == LpButtonVariant.Outlined || c.high && variant == LpButtonVariant.Tonal)
-                    Modifier.border(c.borderWidth, if (enabled || c.high) c.outline else c.palette.outlineSoft, LpShapes.control)
-                else Modifier),
-        ) { }
-        CompositionLocalProvider(LocalContentColor provides ink) {
+        val originalSurface = Modifier.clip(LpShapes.control).background(fill)
+            .then(if (active && variant != LpButtonVariant.Text && variant != LpButtonVariant.Destructive)
+                Modifier.lpSurfaceSheen(c, c.palette.arcStart, strength = if (variant == LpButtonVariant.Filled) .38f else .72f)
+            else Modifier)
+            .drawBehind { drawRect(c.text.copy(alpha = layer)) }
+            .then(if (variant == LpButtonVariant.Outlined || c.high && variant == LpButtonVariant.Tonal)
+                Modifier.border(c.borderWidth, if (enabled || c.high) c.outline else c.palette.outlineSoft, LpShapes.control)
+            else Modifier)
+        Box(Modifier.matchParentSize().graphicsLayer { scaleX = scale; scaleY = scale }
+            .then(glassSurface ?: originalSurface))
+        CompositionLocalProvider(LocalContentColor provides surfaceInk) {
             Row(
                 Modifier.padding(horizontal = listOf(12, 16, 20)[index].dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -318,6 +329,7 @@ fun LpIconButton(
         variant == LpIconVariant.Outlined -> c.palette.raised
         else -> Color.Transparent
     }, motion.transition(motion.selection), label = "Icon selection")
+    val glossy = LocalLpGloss.current && c.dark && !c.high
     val pressAlpha by animateFloatAsState(if (active && pressed) c.pressAlpha else 0f,
         motion.transition(if (pressed) 0 else motion.release), label = "Icon press")
     Box(
@@ -328,13 +340,15 @@ fun LpIconButton(
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(listOf(32, 40, 48)[size.ordinal].dp).clip(LpShapes.pill)
-                .background(fill)
+            Modifier.size(listOf(32, 40, 48)[size.ordinal].dp).then(
+                if (glossy) Modifier.lpGloss(LpShapes.pill, if (selected == true) LpGlassFinish.Amber else LpGlassFinish.Smoke,
+                    glow = if (selected == true) .40f else 0f, enabled = enabled, pressed = pressed)
+                else Modifier.clip(LpShapes.pill).background(fill)
                 .then(if (active && (variant != LpIconVariant.Plain || selected == true))
                     Modifier.lpSurfaceSheen(c, c.palette.arcStart, strength = .62f) else Modifier)
                 .drawBehind { drawRect(c.text.copy(alpha = pressAlpha)) }
                 .then(if (variant == LpIconVariant.Outlined || c.high && selected == true)
-                    Modifier.border(c.borderWidth, c.outline, LpShapes.pill) else Modifier),
+                    Modifier.border(c.borderWidth, c.outline, LpShapes.pill) else Modifier)),
             contentAlignment = Alignment.Center,
         ) {
             val color = if (enabled) c.palette.action else c.disabledFg

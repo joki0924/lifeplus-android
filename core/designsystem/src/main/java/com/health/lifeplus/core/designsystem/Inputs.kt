@@ -105,14 +105,18 @@ fun LpChoiceChip(
         },
         motion.transition(if (pressed) 0 else motion.selection), label = "Choice fill",
     )
+    val glossy = LocalLpGloss.current && c.dark && !c.high
+    val surface = if (glossy) {
+        Modifier.lpGloss(LpShapes.pill, if (selected) LpGlassFinish.Amber else LpGlassFinish.Smoke,
+            glow = if (selected) .45f else 0f, enabled = enabled, pressed = pressed)
+    } else Modifier.clip(LpShapes.pill).background(fill).border(if (selected) 2.dp else c.borderWidth,
+        if (selected) c.palette.action else c.outline, LpShapes.pill)
     Box(modifier.lpFocus(interactions, LpShapes.pill).sizeIn(minWidth = 48.dp, minHeight = 48.dp)
         .selectable(selected, interactions, null, enabled, Role.Checkbox) { onToggle(!selected) },
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.heightIn(min = listOf(32, 36, 40)[size.ordinal].dp).clip(LpShapes.pill)
-                .background(fill).border(if (selected) 2.dp else c.borderWidth,
-                    if (selected) c.palette.action else c.outline, LpShapes.pill)
+            Modifier.heightIn(min = listOf(32, 36, 40)[size.ordinal].dp).then(surface)
                 .padding(horizontal = 12.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -143,7 +147,7 @@ fun LpSwitchRow(
                 supportingText?.let { Text(it, style = LifePlus.type.meta, color = LifePlus.colors.muted) }
                 pending?.let { Text(it, style = LifePlus.type.meta) }
             }
-            Switch(checked, null, Modifier.clearAndSetSemantics { }, enabled = enabled && pending == null)
+            LpGlassSwitch(checked, null, Modifier.clearAndSetSemantics { }, enabled = enabled && pending == null)
         }
         error?.let { LpFieldMessage(it, LpTone.Danger) }
     }
