@@ -1,0 +1,232 @@
+package com.health.lifeplus
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.health.lifeplus.core.designsystem.*
+import java.time.LocalDate
+import java.time.LocalTime
+
+internal enum class WidgetStyle(val label: String, val drawable: Int) {
+    Glass("Glass", R.drawable.widget_background), Soft("Soft", R.drawable.widget_soft), Solid("Solid", R.drawable.widget_solid)
+}
+
+internal data class WidgetConfig(
+    val style: WidgetStyle, val private: Boolean, val showDate: Boolean, val showActions: Boolean,
+)
+
+internal fun HealthStore.widgetConfig(): WidgetConfig = WidgetConfig(
+    WidgetStyle.entries.firstOrNull { it.name == preferences.getString("widget_style", null) } ?: WidgetStyle.Glass,
+    preferences.getBoolean("widget_private", true),
+    preferences.getBoolean("widget_date", true),
+    preferences.getBoolean("widget_actions", true),
+)
+
+@Composable
+internal fun WidgetSettings(
+    store: HealthStore, revision: Int, counters: List<Counter>, entries: List<HealthEntry>, day: LocalDate,
+    appearance: AppearancePreferences, back: () -> Unit, refresh: () -> Unit, openItems: () -> Unit, openReminders: () -> Unit,
+) {
+    val prefs = store.preferences
+    val context = LocalContext.current
+    val manager = remember(context) { AppWidgetManager.getInstance(context) }
+    val canPin = Build.VERSION.SDK_INT >= 26 && manager.isRequestPinAppWidgetSupported
+    val config = remember(revision) { store.widgetConfig() }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var moreInfo by rememberSaveable { mutableStateOf(false) }
+    var pinState by rememberSaveable { mutableStateOf("") }
+    val eligible = counters.filter { store.tracked(it.habit) && it.inWidget }
+    val shown = eligible.take(3)
+
+    fun set(key: String, value: Boolean) {
+        prefs.edit().putBoolean(key, value).apply()
+        refresh()
+    }
+
+    ScreenHeader("Widgets & Settings", back = back)
+    SunsetTabs(listOf("Widgets", "App Settings"), tab) { tab = it }
+    if (tab == 1) {
+        SettingsScreen(store, appearance, refresh)
+        GlassSurface(Modifier.fillMaxWidth()) {
+            LpButton("Manage items", openItems, icon = LpGlyph.Items, variant = LpButtonVariant.Text)
+            LpButton("Smart reminders", openReminders, icon = LpGlyph.Reminders, variant = LpButtonVariant.Text)
+        }
+        return
+    }
+
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        SectionLabel("Widget Preview", LpGlyph.Widgets, Modifier.weight(1f))
+        GlassIcon(LpGlyph.Info, "About widget preview", { moreInfo = true }, plain = true, size = 24)
+    }
+    WidgetPreview(config, shown, entries, day, Modifier.fillMaxWidth().padding(horizontal = 11.dp))
+    Text("Large widget", Modifier.alignInPage(), color = scenicMuted(), style = LifePlus.type.meta)
+
+    if (shown.isNotEmpty()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1.8f), horizontalAlignment = Alignment.CenterHorizontally) {
+                WidgetPreview(config.copy(showDate = false), shown.take(1), entries, day, Modifier.fillMaxWidth())
+                Text("Medium widget", Modifier.padding(top = 4.dp), color = scenicMuted(), style = LifePlus.type.meta)
+            }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                val counter = shown.first()
+                GlassSurface(Modifier.fillMaxWidth(), padding = PaddingValues(5.dp)) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        CounterBadge(counter, size = 34)
+                        Text(if (config.private) "Open app" else entries.valueFor(counter),
+                            color = scenicText(), style = LifePlus.type.meta)
+                    }
+                }
+                Text("Small widget", Modifier.padding(top = 4.dp), color = scenicMuted(), style = LifePlus.type.meta)
+            }
+        }
+    }
+
+    SectionLabel("Widget Style", LpGlyph.Star)
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        WidgetStyle.entries.forEach { style ->
+            val selected = config.style == style
+            val shape = RoundedCornerShape(14.dp)
+            Column(
+                Modifier.weight(1f).heightIn(min = 60.dp).clip(shape).selectable(selected, role = Role.RadioButton) {
+                    prefs.edit().putString("widget_style", style.name).apply()
+                    refresh()
+                }.padding(4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Box(Modifier.fillMaxWidth().height(36.dp).clip(shape).background(widgetBrush(style))
+                    .border(if (selected) 2.dp else 1.dp, if (selected) accentInk() else LifePlus.colors.outline, shape))
+                Text(style.label, style = LifePlus.type.meta, color = scenicText())
+            }
+        }
+    }
+
+    SectionLabel("Widget Options", LpGlyph.Settings)
+    GlassSurface(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 10.dp, vertical = 1.dp)) {
+        WidgetToggle("Show today’s date", config.showDate) { set("widget_date", it) }
+        HorizontalDivider(color = LifePlus.colors.palette.outlineSoft)
+        WidgetToggle("Show quick-add buttons", config.showActions) { set("widget_actions", it) }
+        HorizontalDivider(color = LifePlus.colors.palette.outlineSoft)
+        WidgetToggle("Hide counters on home screen", config.private) { set("widget_private", it) }
+    }
+    if (canPin && Build.VERSION.SDK_INT >= 26) {
+        LpButton("Add to home screen", {
+            pinState = if (manager.requestPinAppWidget(ComponentName(context, HealthWidget::class.java), null, null))
+                "Pin requested. Confirm it in your launcher." else "Add My Health from your launcher's widget picker."
+        }, icon = LpGlyph.Add)
+        if (pinState.isNotEmpty()) Text(pinState, color = scenicMuted(), style = LifePlus.type.meta)
+    } else Text("Add My Health from your launcher’s widget picker.", color = scenicMuted(), style = LifePlus.type.meta)
+    if (moreInfo) AlertDialog(
+        onDismissRequest = { moreInfo = false }, title = { Text("About widget preview") },
+        text = { Text("Widget content depends on available launcher space. Hide counters to show only safe information. Change which counters appear from Edit Counter.") },
+        confirmButton = { TextButton(onClick = { moreInfo = false }) { Text("Done") } },
+    )
+}
+
+private fun Modifier.alignInPage() = fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally)
+
+@Composable
+private fun WidgetToggle(label: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), color = scenicText(), style = LifePlus.type.control)
+        Switch(checked, onChecked, Modifier.semantics { contentDescription = label })
+    }
+}
+
+@Composable
+private fun widgetBrush(style: WidgetStyle): Brush {
+    val c = LifePlus.colors
+    return if (!c.dark || c.high) Brush.verticalGradient(listOf(c.palette.raised, c.palette.raised))
+    else Brush.verticalGradient(when (style) {
+        WidgetStyle.Glass -> listOf(Color(0xFF905A46), Color(0xFF503834), Color(0xFF3E3032))
+        WidgetStyle.Soft -> listOf(Color(0xFF7B615C), Color(0xFF5C4444))
+        WidgetStyle.Solid -> listOf(Color(0xFF4C444C), Color(0xFF4C444C))
+    })
+}
+
+@Composable
+private fun WidgetPreview(
+    config: WidgetConfig, counters: List<Counter>, entries: List<HealthEntry>, day: LocalDate, modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(17.dp)
+    val c = LifePlus.colors
+    Column(modifier.clip(shape).background(widgetBrush(config.style)).border(1.dp, c.outline, shape)) {
+        if (config.showDate) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                if (!c.high && c.dark && config.style == WidgetStyle.Glass) {
+                    androidx.compose.foundation.Image(
+                        androidx.compose.ui.res.painterResource(Scenic.Sunset.drawable), null, Modifier.matchParentSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    )
+                    Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color(0xC04C3025), Color(0x6C422920)))))
+                }
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    LpIcon(LpGlyph.Sprout, Modifier.size(24.dp), tint = accentInk(Gold))
+                    Column(Modifier.weight(1f)) {
+                        Text("Today", color = scenicText(), style = LifePlus.type.control, fontWeight = FontWeight.SemiBold)
+                        Text(day.format(java.time.format.DateTimeFormatter.ofPattern("MMM d, EEE")), color = scenicText(), style = LifePlus.type.meta)
+                    }
+                    Text(LocalTime.now().displayTime(), color = scenicText(), style = LifePlus.type.control)
+                }
+            }
+        }
+        if (config.private || counters.isEmpty()) {
+            Text(if (config.private) "Open My Health to see your counters" else "Choose counters in Manage items",
+                Modifier.padding(12.dp), color = scenicText(), style = LifePlus.type.meta)
+        } else counters.forEach { counter ->
+            Row(Modifier.fillMaxWidth().heightIn(min = if (config.showActions) 40.dp else 37.dp).padding(horizontal = 9.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                CounterBadge(counter, size = 29)
+                Column(Modifier.weight(1f)) {
+                    Text(counter.title, color = scenicText(), style = LifePlus.type.meta, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(entries.valueFor(counter), color = scenicMuted(), style = LifePlus.type.meta, maxLines = 1)
+                }
+                if (config.showActions && counter.habit != Habit.Sleep) {
+                    PreviewAction(LpGlyph.Remove)
+                    PreviewAction(LpGlyph.Add)
+                }
+            }
+        }
+    }
+}
+
+private fun List<HealthEntry>.valueFor(counter: Counter): String =
+    if (any { it.habit == counter.habit }) "${counter.format(total(counter.habit))} / ${counter.amount(counter.goal)}" else "No entry"
+
+@Composable
+private fun PreviewAction(icon: LpGlyph) {
+    val shape = RoundedCornerShape(50)
+    Box(Modifier.size(27.dp).clip(shape).background(
+        if (icon == LpGlyph.Add && LifePlus.colors.dark && !LifePlus.colors.high) Color(0xFFB77750)
+        else LifePlus.colors.palette.tint,
+    ).border(1.dp, LifePlus.colors.outline, shape), contentAlignment = Alignment.Center) {
+        LpIcon(icon, Modifier.size(15.dp), tint = scenicText())
+    }
+}

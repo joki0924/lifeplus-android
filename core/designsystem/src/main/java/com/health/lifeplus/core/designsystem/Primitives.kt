@@ -91,6 +91,18 @@ enum class LpGlyph(private val data: String, private val mirror: Boolean = false
     Rain("M6 14H18a3 3 0 0 0 0-6h-2a5 5 0 0 0-9-1a4 4 0 0 0-1 7M9 17l-2 3M15 17l-2 3"),
     Diary("M6 4h13v16H6zM4 8h4M4 12h4M4 16h4M11 9h5"),
     Generic("M12 5a7 7 0 1 1 0 14a7 7 0 0 1 0-14"),
+    Home("M3 11l9-8l9 8M5 10v10h14V10M10 20v-6h4v6"),
+    Person("M12 3a4 4 0 1 1 0 8a4 4 0 1 1 0-8M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2z"),
+    Sparkle("M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"),
+    Bulb("M9 18h6M10 22h4M9 16v-2c-4-2-5-7-2-10a7 7 0 0 1 10 0c3 3 2 8-2 10v2"),
+    Sprout("M12 22v-8M12 16C4 16 2 11 2 6c7 0 11 3 10 10zM12 13c-1-7 3-11 10-11c0 7-4 11-10 11z"),
+    Bed("M3 18v3M21 18v3M3 12h18v6H3zM5 12V5h14v7M6 9h5v3M13 9h5v3"),
+    Dumbbell("M2 12h20M5 7v10M8 6v12M16 6v12M19 7v10"),
+    Gamepad("M8 7h8c3 0 4 3 5 7s-1 5-3 4l-3-3H9l-3 3c-2 1-4 0-3-4s2-7 5-7zM6 11h5M8.5 8.5v5M16 11h.01M18 13h.01"),
+    Star("M12 2l3 6.5l7 1l-5 5l1.2 7L12 18l-6.2 3.5l1.2-7l-5-5l7-1z"),
+    More("M5 12h.01M12 12h.01M19 12h.01"),
+    HeartPulse("M12 21S2 15 2 8a5 5 0 0 1 10-1a5 5 0 0 1 10 1c0 7-10 13-10 13zM3 12h5l2-4l3 8l2-4h6"),
+    Settings("M12 8a4 4 0 1 1 0 8a4 4 0 1 1 0-8M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"),
     Close("M6 6l12 12M18 6L6 18"), Reorder("M5 8h14M5 12h14M5 16h14");
 
     val vector: ImageVector by lazy {

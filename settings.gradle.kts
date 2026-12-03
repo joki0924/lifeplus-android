@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "lifeplus-ui-kit"
-include(":app", ":core:designsystem")
+include(":app", ":core:designsystem", ":health")

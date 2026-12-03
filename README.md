@@ -6,6 +6,7 @@ LifePlus uses a native Jetpack Compose design system. This project includes a re
 | --- | --- |
 | `:core:designsystem` | Theme resolution, design tokens, reusable Compose components and adaptive layout helpers |
 | `:app` | Component catalog, Android Studio previews and Compose instrumentation tests |
+| `:health` | My Health Android application and debug screenshot launcher |
 
 ## Run the catalog
 
@@ -74,3 +75,43 @@ The screen owns record and draft values, stable IDs, localization, validation, n
 | Android Lint | Both modules passed with zero errors and warnings |
 | Compose instrumentation | Test APK built. The API 35 software emulator did not reach an interactive Android session. UI tests still need a device run |
 | Device acceptance | Physical foldable posture, keyboard and assistive-technology checks, and full visual sign-off remain open |
+
+## Run My Health
+
+Launch the `health` configuration in Android Studio on Android 6.0 (API 23) or later.
+The launcher entry is **My Health**. Use JDK 17 or 21, Android SDK Platform 35 and Build Tools 35.0.0.
+
+```bash
+./gradlew :health:assembleDebug :health:testDebugUnitTest :core:designsystem:testDebugUnitTest :health:lintDebug
+./gradlew :health:installDebug
+```
+
+The debug APK is at `health/build/outputs/apk/debug/health-debug.apk`. My Health starts with an empty log and keeps entries in a private SQLite database. Android 13 and later require notification permission for daily reminders. Reminder delivery uses inexact alarms.
+
+| Screen | What you can do |
+| --- | --- |
+| Today | Browse dates, add or subtract a preset, open the daily log and edit a counter |
+| Statistics | Review daily, weekly and monthly water and steps charts, select points and open the daily data table |
+| Insights | Review a goal score, weekly comparisons and suggestions based on recorded totals |
+| Sleep | Edit an overnight interval and review daily durations |
+| Edit Counter | Change the name, icon, target, display unit, color and widget eligibility |
+| Widgets & Settings | Preview and pin the home-screen widget, set visibility and quick actions, and manage appearance, accessibility and reminders |
+
+### Screen captures
+
+| Today | Statistics | Insights |
+| --- | --- | --- |
+| [![Today](health/screenshots/01-today.png)](health/screenshots/01-today.png) | [![Statistics](health/screenshots/02-statistics.png)](health/screenshots/02-statistics.png) | [![Insights](health/screenshots/03-insights.png)](health/screenshots/03-insights.png) |
+
+| Sleep | Edit Counter | Widgets & Settings |
+| --- | --- | --- |
+| [![Sleep](health/screenshots/04-sleep.png)](health/screenshots/04-sleep.png) | [![Edit Counter](health/screenshots/05-edit-counter.png)](health/screenshots/05-edit-counter.png) | [![Widgets & Settings](health/screenshots/06-widgets-settings.png)](health/screenshots/06-widgets-settings.png) |
+
+Screenshots use fictional entries from a debug-only launcher on Android API 35. The launcher uses an isolated database and preferences. The three drawable JPEGs are photographic reconstructions of the inline backdrops.
+
+```bash
+adb shell am start -W -n com.health.lifeplus/.ShowcaseActivity --es screen Statistics
+adb exec-out screencap -p > statistics.png
+```
+
+Use `Today`, `Statistics`, `Insights`, `Sleep`, `Edit` or `Widgets` as the `screen` extra. Run the navigation and record checks on a device with `./gradlew :health:connectedDebugAndroidTest`.
